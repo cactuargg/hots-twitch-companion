@@ -5,21 +5,38 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use eframe::egui;
 use image::{ImageFormat, ImageReader, Limits};
 use serde_json::json;
-use std::{fs::File, io::{Cursor, Read}, path::Path, sync::mpsc};
+use std::{
+    fs::File,
+    io::{Cursor, Read},
+    path::Path,
+    sync::mpsc,
+};
 
 const MAX_FILE: u64 = 2 * 1024 * 1024;
 const MAX_SIDE: u32 = 4096;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum PhotoError { Read, Size, Format }
+enum PhotoError {
+    Read,
+    Size,
+    Format,
+}
 
 fn photo(path: &Path) -> Result<String, PhotoError> {
     let file = File::open(path).map_err(|_| PhotoError::Read)?;
-    if !file.metadata().map_err(|_| PhotoError::Read)?.is_file() { return Err(PhotoError::Read); }
+    if !file.metadata().map_err(|_| PhotoError::Read)?.is_file() {
+        return Err(PhotoError::Read);
+    }
     let mut bytes = Vec::new();
-    file.take(MAX_FILE + 1).read_to_end(&mut bytes).map_err(|_| PhotoError::Read)?;
-    if bytes.len() as u64 > MAX_FILE { return Err(PhotoError::Size); }
-    let mut reader = ImageReader::new(Cursor::new(&bytes)).with_guessed_format().map_err(|_| PhotoError::Format)?;
+    file.take(MAX_FILE + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| PhotoError::Read)?;
+    if bytes.len() as u64 > MAX_FILE {
+        return Err(PhotoError::Size);
+    }
+    let mut reader = ImageReader::new(Cursor::new(&bytes))
+        .with_guessed_format()
+        .map_err(|_| PhotoError::Format)?;
     let mime = match reader.format() {
         Some(ImageFormat::Png) => "png",
         Some(ImageFormat::Jpeg) => "jpeg",
@@ -32,11 +49,18 @@ fn photo(path: &Path) -> Result<String, PhotoError> {
     reader.limits(limits);
     // Validate the entire stream instead of accepting an image signature alone.
     reader.decode().map_err(|_| PhotoError::Format)?;
-    Ok(format!("data:image/{mime};base64,{}", STANDARD.encode(bytes)))
+    Ok(format!(
+        "data:image/{mime};base64,{}",
+        STANDARD.encode(bytes)
+    ))
 }
 
 fn tr(ru: bool, en: &'static str, russian: &'static str) -> &'static str {
-    if ru { russian } else { en }
+    if ru {
+        russian
+    } else {
+        en
+    }
 }
 
 fn color(ui: &mut egui::Ui, name: &str, value: &mut String) -> bool {
@@ -45,7 +69,9 @@ fn color(ui: &mut egui::Ui, name: &str, value: &mut String) -> bool {
     if let Some(hex) = value.strip_prefix('#') {
         let _ = hex::decode_to_slice(hex, &mut rgb);
     }
-    if !ui.color_edit_button_srgb(&mut rgb).changed() { return false; }
+    if !ui.color_edit_button_srgb(&mut rgb).changed() {
+        return false;
+    }
     *value = format!("#{}", hex::encode(rgb));
     true
 }
@@ -60,8 +86,12 @@ pub struct Overlays {
 }
 
 impl Overlays {
-    pub fn dirty(&self) -> bool { self.edited || self.loading.is_some() }
-    pub fn applied(&mut self) { *self = Self::default(); }
+    pub fn dirty(&self) -> bool {
+        self.edited || self.loading.is_some()
+    }
+    pub fn applied(&mut self) {
+        *self = Self::default();
+    }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, view: &View, send: &mut Option<Command>, dir: &Path) {
         let ru = view.ru;
@@ -75,7 +105,11 @@ impl Overlays {
             }
             ui.small(dir.display().to_string());
         });
-        for (file, size) in [("score.png","800 × 160"), ("mask.png","1280 × 720"), ("lobby.png","720 × 936")] {
+        for (file, size) in [
+            ("score.png", "800 × 160"),
+            ("mask.png", "1280 × 720"),
+            ("lobby.png", "720 × 936"),
+        ] {
             ui.horizontal_wrapped(|ui| {
                 ui.monospace(file);
                 ui.label(size);
@@ -91,7 +125,11 @@ impl Overlays {
             self.draft = serde_json::from_value(j["preferences"].clone()).ok();
         }
         let Some(p) = self.draft.as_mut() else {
-            ui.label(tr(ru, "Waiting for OBS settings…", "Ожидаем настройки OBS…"));
+            ui.label(tr(
+                ru,
+                "Waiting for OBS settings…",
+                "Ожидаем настройки OBS…",
+            ));
             return;
         };
         if let Some(rx) = &self.loading {
@@ -113,10 +151,22 @@ impl Overlays {
             }
         }
         ui.separator();
-        ui.strong(tr(ru, "All changes take effect after saving.", "Все изменения применятся после сохранения."));
-        ui.label(format!("{} {} – {}    ·    {}", tr(ru, "Score", "Счёт"), j["wins"], j["losses"],
-            if j["maskVisible"] == true { tr(ru, "Mask shown", "Маска показана") }
-            else { tr(ru, "Mask hidden", "Маска скрыта") }));
+        ui.strong(tr(
+            ru,
+            "All changes take effect after saving.",
+            "Все изменения применятся после сохранения.",
+        ));
+        ui.label(format!(
+            "{} {} – {}    ·    {}",
+            tr(ru, "Score", "Счёт"),
+            j["wins"],
+            j["losses"],
+            if j["maskVisible"] == true {
+                tr(ru, "Mask shown", "Маска показана")
+            } else {
+                tr(ru, "Mask hidden", "Маска скрыта")
+            }
+        ));
         let dirty = &mut self.edited;
         let mut load = None;
         let waiting = self.loading.is_some();
@@ -218,7 +268,7 @@ impl Overlays {
         if discard {
             self.applied();
         } else if let Some(path) = load.filter(|_| !view.busy) {
-            let (tx,rx) = mpsc::channel();
+            let (tx, rx) = mpsc::channel();
             self.loading = Some(rx);
             self.error = None;
             let context = ui.ctx().clone();
@@ -245,8 +295,13 @@ mod tests {
         assert_eq!(photo(&path), Err(PhotoError::Size));
         image::RgbImage::new(MAX_SIDE + 1, 1).save(&path).unwrap();
         assert_eq!(photo(&path), Err(PhotoError::Format));
-        for (format, mime) in [(ImageFormat::Png, "image/png"), (ImageFormat::Jpeg, "image/jpeg")] {
-            image::RgbImage::new(32, 18).save_with_format(&path, format).unwrap();
+        for (format, mime) in [
+            (ImageFormat::Png, "image/png"),
+            (ImageFormat::Jpeg, "image/jpeg"),
+        ] {
+            image::RgbImage::new(32, 18)
+                .save_with_format(&path, format)
+                .unwrap();
             let image = photo(&path).unwrap();
             let (detected, bytes) = crate::journal::decode_image(&image).unwrap();
             assert_eq!(detected, mime);

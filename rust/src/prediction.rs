@@ -1,6 +1,11 @@
 //! Persistent state transitions. Persist the attempted operation before a
 //! network write and compare both the prediction ID and timestamp on UI actions.
-use crate::{config::Config, hots::{self, MatchBinding, Snapshot}, now, save_json, twitch::Twitch};
+use crate::{
+    config::Config,
+    hots::{self, MatchBinding, Snapshot},
+    now, save_json,
+    twitch::Twitch,
+};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -63,9 +68,15 @@ pub struct State {
 }
 
 fn eligible(s: &Snapshot, cfg: &Config) -> bool {
-    if s.status != "roster_parsed" || s.sha256.is_empty() { return false; }
-    let Some(lobby) = s.data.as_ref() else { return false };
-    let Ok(ids) = hots::participant_toons(lobby) else { return false };
+    if s.status != "roster_parsed" || s.sha256.is_empty() {
+        return false;
+    }
+    let Some(lobby) = s.data.as_ref() else {
+        return false;
+    };
+    let Ok(ids) = hots::participant_toons(lobby) else {
+        return false;
+    };
     // A nickname-only profile is explicitly manual. A selected handle must
     // be in the actual human roster, even if a different player has that name.
     if cfg.player_toon_handle.is_empty() {
@@ -90,22 +101,42 @@ impl State {
 
     pub fn validate(&self) -> Result<()> {
         if let Some(p) = &self.active {
-            ensure!(!p.dry_run && self.unconfirmed_creation.is_none() && !p.id.is_empty()
-                && !p.broadcaster_id.is_empty() && p.started_at > 0 && !p.win_id.is_empty()
-                && !p.loss_id.is_empty() && p.win_id != p.loss_id, "Invalid active prediction");
+            ensure!(
+                !p.dry_run
+                    && self.unconfirmed_creation.is_none()
+                    && !p.id.is_empty()
+                    && !p.broadcaster_id.is_empty()
+                    && p.started_at > 0
+                    && !p.win_id.is_empty()
+                    && !p.loss_id.is_empty()
+                    && p.win_id != p.loss_id,
+                "Invalid active prediction"
+            );
             if let Some(d) = &p.settlement {
-                ensure!(matches!(d.outcome.as_str(), "win"|"loss"|"cancel"), "Invalid pending decision");
+                ensure!(
+                    matches!(d.outcome.as_str(), "win" | "loss" | "cancel"),
+                    "Invalid pending decision"
+                );
             }
         }
         if let Some(a) = &self.unconfirmed_creation {
-            ensure!(!a.broadcaster_id.is_empty() && !a.hash.is_empty(), "Invalid creation marker");
+            ensure!(
+                !a.broadcaster_id.is_empty() && !a.hash.is_empty(),
+                "Invalid creation marker"
+            );
         }
         Ok(())
     }
 
     pub fn channel(&self) -> Option<&str> {
-        self.active.as_ref().map(|p| p.broadcaster_id.as_str())
-            .or_else(|| self.unconfirmed_creation.as_ref().map(|a| a.broadcaster_id.as_str()))
+        self.active
+            .as_ref()
+            .map(|p| p.broadcaster_id.as_str())
+            .or_else(|| {
+                self.unconfirmed_creation
+                    .as_ref()
+                    .map(|a| a.broadcaster_id.as_str())
+            })
     }
 
     pub fn clear_queue(&mut self) {
@@ -115,14 +146,21 @@ impl State {
 
     pub fn guard(&self, body: &Value) -> Result<()> {
         let p = self.active.as_ref().context("No active prediction")?;
-        ensure!(body["id"] == p.id && body["startedAt"] == p.started_at && !p.id.is_empty()
-            && p.started_at > 0, "Stale action. Check the current match.");
+        ensure!(
+            body["id"] == p.id
+                && body["startedAt"] == p.started_at
+                && !p.id.is_empty()
+                && p.started_at > 0,
+            "Stale action. Check the current match."
+        );
         Ok(())
     }
 
     fn dequeue(&mut self) -> Option<Event> {
         let head = self.pending_lobby.take();
-        if !self.pending_lobbies.is_empty() { self.pending_lobby = Some(self.pending_lobbies.remove(0)); }
+        if !self.pending_lobbies.is_empty() {
+            self.pending_lobby = Some(self.pending_lobbies.remove(0));
+        }
         head
     }
 
@@ -132,14 +170,26 @@ impl State {
         self.last_lobby = Some(s.clone());
         if let Some(binding) = self.active.as_mut().and_then(|p| p.binding.as_mut()) {
             binding.observe(s, &e.key);
-            if binding.lobby.as_ref().is_some_and(|l| l.sha256 == s.sha256) { return Ok(()); }
+            if binding.lobby.as_ref().is_some_and(|l| l.sha256 == s.sha256) {
+                return Ok(());
+            }
         }
-        if s.modified_at < start - 2000 || !(2500..120000).contains(&(at-s.modified_at))
-            || self.last_created == s.sha256 || self.recent.contains(&s.sha256)
-            || self.pending_lobby.iter().chain(&self.pending_lobbies).any(|p| p.snapshot.sha256 == s.sha256) {
+        if s.modified_at < start - 2000
+            || !(2500..120000).contains(&(at - s.modified_at))
+            || self.last_created == s.sha256
+            || self.recent.contains(&s.sha256)
+            || self
+                .pending_lobby
+                .iter()
+                .chain(&self.pending_lobbies)
+                .any(|p| p.snapshot.sha256 == s.sha256)
+        {
             return Ok(());
         }
-        ensure!(eligible(s, cfg), "Lobby skipped. Check the HotS account and supported match type.");
+        ensure!(
+            eligible(s, cfg),
+            "Lobby skipped. Check the HotS account and supported match type."
+        );
         if self.pending_lobby.is_none() {
             self.pending_lobby = Some(e);
         } else {
@@ -150,12 +200,20 @@ impl State {
     }
 
     fn intent(&mut self, outcome: &str, source: &str) -> Result<()> {
-        ensure!(matches!(outcome,"win"|"loss"|"cancel"), "Invalid outcome");
+        ensure!(
+            matches!(outcome, "win" | "loss" | "cancel"),
+            "Invalid outcome"
+        );
         let p = self.active.as_mut().context("No active prediction")?;
         let d = p.settlement.get_or_insert_with(|| Decision {
-            outcome: outcome.to_owned(), source: source.to_owned(), ..Default::default()
+            outcome: outcome.to_owned(),
+            source: source.to_owned(),
+            ..Default::default()
         });
-        ensure!(d.outcome == outcome, "A different decision is already pending");
+        ensure!(
+            d.outcome == outcome,
+            "A different decision is already pending"
+        );
         ensure!(d.retry_at <= now(), "Waiting for Twitch retry");
         Ok(())
     }
@@ -171,7 +229,13 @@ pub struct Monitor {
 
 impl Monitor {
     pub fn new(state: State) -> Self {
-        Self {state, scan:json!({}), started:None, channel:String::new(), dirty:false}
+        Self {
+            state,
+            scan: json!({}),
+            started: None,
+            channel: String::new(),
+            dirty: false,
+        }
     }
 
     pub fn note(&mut self, code: &str, file: &str, detail: &str) {
@@ -188,13 +252,19 @@ impl Monitor {
     }
 
     pub fn ready(&mut self, path: &Path) -> Result<()> {
-        if self.dirty { self.flush(path)?; }
+        if self.dirty {
+            self.flush(path)?;
+        }
         Ok(())
     }
 
     pub fn acknowledge(&mut self, path: &Path, api: &mut Twitch) -> Result<()> {
         self.ready(path)?;
-        let a = self.state.unconfirmed_creation.as_ref().context("No pending creation")?;
+        let a = self
+            .state
+            .unconfirmed_creation
+            .as_ref()
+            .context("No pending creation")?;
         ensure!(api.preflight()? == a.broadcaster_id, "Wrong Twitch channel");
         let mut next = self.state.clone();
         next.unconfirmed_creation = None;
@@ -204,27 +274,47 @@ impl Monitor {
         Ok(())
     }
 
-    pub fn settle(&mut self, path: &Path, api: &mut Twitch, action: &str, source: &str) -> Result<()> {
+    pub fn settle(
+        &mut self,
+        path: &Path,
+        api: &mut Twitch,
+        action: &str,
+        source: &str,
+    ) -> Result<()> {
         self.ready(path)?;
         let sync = action == "sync";
         if !sync {
             let mut next = self.state.clone();
-            next.intent(action,source)?;
-            save_json(path,&next)?;
+            next.intent(action, source)?;
+            save_json(path, &next)?;
             self.state = next;
         }
         loop {
             let p = self.state.active.as_ref().context("No active prediction")?;
-            let decision = if sync { "sync" } else { &p.settlement.as_ref().unwrap().outcome };
+            let decision = if sync {
+                "sync"
+            } else {
+                &p.settlement.as_ref().unwrap().outcome
+            };
             let result = api.finish(&p.broadcaster_id, &p.id, &p.win_id, &p.loss_id, decision);
             match result {
-                Ok(actual) if actual == "zero_points" && matches!(decision,"win"|"loss") => {
+                Ok(actual) if actual == "zero_points" && matches!(decision, "win" | "loss") => {
                     // This signal is only emitted before a payout PATCH.
-                    self.state.active.as_mut().unwrap().settlement.as_mut().unwrap().outcome = "cancel".into();
+                    self.state
+                        .active
+                        .as_mut()
+                        .unwrap()
+                        .settlement
+                        .as_mut()
+                        .unwrap()
+                        .outcome = "cancel".into();
                     self.flush(path)?;
                 }
                 Ok(actual) => {
-                    ensure!(matches!(actual.as_str(),"cancel"|"win"|"loss"|"external"),"Unexpected Twitch status");
+                    ensure!(
+                        matches!(actual.as_str(), "cancel" | "win" | "loss" | "external"),
+                        "Unexpected Twitch status"
+                    );
                     let origin = if actual == decision { source } else { "Twitch" };
                     self.state.last_result = format!("{actual} ({origin})");
                     self.state.last_settlement_at = now();
@@ -234,9 +324,16 @@ impl Monitor {
                 }
                 Err(error) => {
                     if !sync {
-                        let d = self.state.active.as_mut().unwrap().settlement.as_mut().unwrap();
+                        let d = self
+                            .state
+                            .active
+                            .as_mut()
+                            .unwrap()
+                            .settlement
+                            .as_mut()
+                            .unwrap();
                         d.failures = d.failures.saturating_add(1);
-                        d.retry_at = (now()+10_000*d.failures.clamp(1,6)).max(api.retry_at());
+                        d.retry_at = (now() + 10_000 * d.failures.clamp(1, 6)).max(api.retry_at());
                         self.flush(path)?;
                     }
                     self.note("settle_error", "", &error.to_string());
@@ -246,7 +343,13 @@ impl Monitor {
         }
     }
 
-    pub fn recheck(&mut self, path: &Path, cfg: &Config, api: &mut Twitch, automatic: bool) -> Result<()> {
+    pub fn recheck(
+        &mut self,
+        path: &Path,
+        cfg: &Config,
+        api: &mut Twitch,
+        automatic: bool,
+    ) -> Result<()> {
         self.recheck_until(path, cfg, api, automatic, || false)
     }
 
@@ -259,15 +362,27 @@ impl Monitor {
         stopped: impl Fn() -> bool,
     ) -> Result<()> {
         self.ready(path)?;
-        let p = self.state.active.as_ref().context("No active prediction")?.clone();
+        let p = self
+            .state
+            .active
+            .as_ref()
+            .context("No active prediction")?
+            .clone();
         if let Some(d) = p.settlement {
-            ensure!(automatic, "A decision is already pending. Retry that decision or sync with Twitch.");
-            if d.retry_at > now() || stopped() { return Ok(()); }
+            ensure!(
+                automatic,
+                "A decision is already pending. Retry that decision or sync with Twitch."
+            );
+            if d.retry_at > now() || stopped() {
+                return Ok(());
+            }
             return self.settle(path, api, &d.outcome, &d.source);
         }
         match hots::correlate(&cfg.replay_root, p.binding.as_ref(), p.started_at, now()) {
             Ok(m) => {
-                if stopped() { return Ok(()); }
+                if stopped() {
+                    return Ok(());
+                }
                 let file = m.path.file_name().unwrap_or_default().to_string_lossy();
                 self.settle(path, api, &m.player.result, &file)?;
                 self.note("settled", &file, "");
@@ -292,23 +407,36 @@ impl Monitor {
         Ok(())
     }
 
-    pub fn tick(&mut self, path:&Path, cfg:&Config, api:&mut Twitch, stopped: impl Fn() -> bool) -> Result<()> {
-        let Some(start) = self.started else { return Ok(()) };
+    pub fn tick(
+        &mut self,
+        path: &Path,
+        cfg: &Config,
+        api: &mut Twitch,
+        stopped: impl Fn() -> bool,
+    ) -> Result<()> {
+        let Some(start) = self.started else {
+            return Ok(());
+        };
         self.ready(path)?;
         let mut skipped = None;
-        if let Some((file,key,modified)) = hots::find_lobby() {
+        if let Some((file, key, modified)) = hots::find_lobby() {
             if key != self.state.last_lobby_key && now().saturating_sub(modified) >= 2500 {
                 let snapshot = hots::capture(&file);
                 if snapshot.modified_at == modified && snapshot.status != "read_error" {
-                    skipped = self.state.observe(cfg, Event {key,snapshot}, start, now()).err();
+                    skipped = self
+                        .state
+                        .observe(cfg, Event { key, snapshot }, start, now())
+                        .err();
                     self.flush(path)?;
                 }
             }
         }
-        if stopped() { return Ok(()); }
+        if stopped() {
+            return Ok(());
+        }
         if self.state.active.is_some() {
             // A skipped next lobby must not postpone settlement of this game.
-            self.recheck_until(path,cfg,api,true,&stopped)?;
+            self.recheck_until(path, cfg, api, true, &stopped)?;
         }
         if let Some(error) = skipped {
             if self.state.active.is_none() {
@@ -316,10 +444,14 @@ impl Monitor {
             }
             return Err(error);
         }
-        if self.state.active.is_some() || self.state.unconfirmed_creation.is_some() || stopped() { return Ok(()); }
-        let Some(event) = self.state.pending_lobby.clone() else { return Ok(()) };
+        if self.state.active.is_some() || self.state.unconfirmed_creation.is_some() || stopped() {
+            return Ok(());
+        }
+        let Some(event) = self.state.pending_lobby.clone() else {
+            return Ok(());
+        };
         let fresh = || (0..120000).contains(&now().saturating_sub(event.snapshot.modified_at));
-        if !fresh() || !eligible(&event.snapshot,cfg) {
+        if !fresh() || !eligible(&event.snapshot, cfg) {
             self.state.dequeue();
             return self.flush(path);
         }
@@ -327,7 +459,8 @@ impl Monitor {
             Ok(channel) if self.channel == channel => channel,
             Ok(_) => {
                 self.started = None;
-                let message = "Channel changed. Monitoring stopped. Check the channel and start again.";
+                let message =
+                    "Channel changed. Monitoring stopped. Check the channel and start again.";
                 self.note("create_error", "", message);
                 anyhow::bail!("{message}");
             }
@@ -336,35 +469,53 @@ impl Monitor {
                 return Err(error);
             }
         };
-        if !fresh() || stopped() { return Ok(()); }
+        if !fresh() || stopped() {
+            return Ok(());
+        }
         let mut next = self.state.clone();
         next.dequeue();
         next.last_created = event.snapshot.sha256.clone();
         next.recent.push(next.last_created.clone());
-        if next.recent.len() > 64 { next.recent.remove(0); }
+        if next.recent.len() > 64 {
+            next.recent.remove(0);
+        }
         next.unconfirmed_creation = Some(Attempt {
-            hash: next.last_created.clone(), broadcaster_id: channel.clone(), attempted_at: now(),
+            hash: next.last_created.clone(),
+            broadcaster_id: channel.clone(),
+            attempted_at: now(),
         });
-        save_json(path,&next)?;
+        save_json(path, &next)?;
         // Stop may arrive during the durable write. No POST was issued yet,
         // so restore the exact previous queue and consumed-hash history.
         if stopped() || !fresh() {
             return self.flush(path);
         }
         self.state = next;
-        let (title,win,loss) = cfg.titles();
+        let (title, win, loss) = cfg.titles();
         let seconds = cfg.prediction_window_min * 60;
-        let (id,win_id,loss_id) = match api.create(&channel,seconds,title,win,loss) {
+        let (id, win_id, loss_id) = match api.create(&channel, seconds, title, win, loss) {
             Ok(ids) => ids,
-            Err(e) => { self.note("create_error","",&e.to_string()); return Err(e); }
+            Err(e) => {
+                self.note("create_error", "", &e.to_string());
+                return Err(e);
+            }
         };
         self.state.active = Some(Prediction {
-            id, broadcaster_id:channel, win_id, loss_id, started_at:now(), window_seconds:seconds,
-            binding:Some(hots::bind(&event.snapshot,&event.key,&cfg.player_toon_handle)),
+            id,
+            broadcaster_id: channel,
+            win_id,
+            loss_id,
+            started_at: now(),
+            window_seconds: seconds,
+            binding: Some(hots::bind(
+                &event.snapshot,
+                &event.key,
+                &cfg.player_toon_handle,
+            )),
             ..Default::default()
         });
         self.state.unconfirmed_creation = None;
-        self.note("waiting_replay","","");
+        self.note("waiting_replay", "", "");
         self.flush(path)
     }
 }
@@ -380,8 +531,17 @@ fn timeout_allowed(p: &Prediction, code: &str, at: i64) -> bool {
 mod tests {
     use super::*;
     fn active() -> State {
-        State {active:Some(Prediction {id:"x".into(),broadcaster_id:"a".into(),
-            win_id:"1".into(),loss_id:"2".into(),started_at:123,..Default::default()}),..Default::default()}
+        State {
+            active: Some(Prediction {
+                id: "x".into(),
+                broadcaster_id: "a".into(),
+                win_id: "1".into(),
+                loss_id: "2".into(),
+                started_at: 123,
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
     }
     #[test]
     fn exact_identity_and_durable_outcome() {
@@ -389,18 +549,31 @@ mod tests {
         s.guard(&json!({"id":"x","startedAt":123})).unwrap();
         assert!(s.guard(&json!({"id":"x","startedAt":122})).is_err());
         assert!(s.guard(&json!({"id":"old","startedAt":123})).is_err());
-        s.intent("win","manual").unwrap();
+        s.intent("win", "manual").unwrap();
         let mut restored: State = serde_json::from_slice(&serde_json::to_vec(&s).unwrap()).unwrap();
-        assert!(restored.intent("loss","manual").is_err());
-        assert!(restored.intent("cancel","timeout").is_err());
-        restored.intent("win","replay").unwrap();
-        assert_eq!(restored.active.unwrap().settlement.unwrap().source,"manual");
+        assert!(restored.intent("loss", "manual").is_err());
+        assert!(restored.intent("cancel", "timeout").is_err());
+        restored.intent("win", "replay").unwrap();
+        assert_eq!(
+            restored.active.unwrap().settlement.unwrap().source,
+            "manual"
+        );
     }
 
     #[test]
     fn refuses_bad_lobby_and_corrupt_state() {
-        let c = Config {player_name:"Viewer".into(), ..Default::default()};
-        assert!(!eligible(&Snapshot {status:"parse_error".into(),sha256:"x".into(),..Default::default()},&c));
+        let c = Config {
+            player_name: "Viewer".into(),
+            ..Default::default()
+        };
+        assert!(!eligible(
+            &Snapshot {
+                status: "parse_error".into(),
+                sha256: "x".into(),
+                ..Default::default()
+            },
+            &c
+        ));
         let mut s = active();
         s.active.as_mut().unwrap().loss_id = "1".into();
         assert!(s.validate().is_err());
@@ -412,8 +585,13 @@ mod tests {
             .join("testdata/battlelobby/replay.server.StormLeague1_89566.battlelobby");
         let mut snapshot = hots::capture(&file);
         snapshot.modified_at = 10_000;
-        let handle = snapshot.data.as_ref().unwrap().players[0].toon_handle.clone();
-        let event = Event {key: "league".into(), snapshot};
+        let handle = snapshot.data.as_ref().unwrap().players[0]
+            .toon_handle
+            .clone();
+        let event = Event {
+            key: "league".into(),
+            snapshot,
+        };
         let mut cfg = Config {
             player_name: "Viewer".into(),
             player_toon_handle: "2-Hero-1-0".into(),
@@ -437,11 +615,23 @@ mod tests {
         let mut p = active().active.unwrap();
         let boundary = p.started_at + 6_000_000;
         assert!(!timeout_allowed(&p, "waiting_replay", boundary));
-        for code in ["waiting_replay", "correlation_mismatch", "correlation_unavailable"] {
+        for code in [
+            "waiting_replay",
+            "correlation_mismatch",
+            "correlation_unavailable",
+        ] {
             assert!(timeout_allowed(&p, code, boundary + 1));
         }
-        p.binding = Some(MatchBinding {player_toon:"2-Hero-1-42".into(), ..Default::default()});
-        for code in ["correlation_ambiguous", "writing", "correlation_incomplete", "correlation_unavailable"] {
+        p.binding = Some(MatchBinding {
+            player_toon: "2-Hero-1-42".into(),
+            ..Default::default()
+        });
+        for code in [
+            "correlation_ambiguous",
+            "writing",
+            "correlation_incomplete",
+            "correlation_unavailable",
+        ] {
             assert!(!timeout_allowed(&p, code, boundary + 1));
         }
     }
@@ -465,7 +655,9 @@ mod tests {
         let mut api = Twitch::open(dir.path(), "app").unwrap();
         let mut monitor = Monitor::new(active());
         let path = dir.path().join("state.json");
-        monitor.recheck_until(&path, &Config::default(), &mut api, true, || true).unwrap();
+        monitor
+            .recheck_until(&path, &Config::default(), &mut api, true, || true)
+            .unwrap();
         assert!(monitor.state.active.unwrap().settlement.is_none());
         assert!(!path.exists());
     }

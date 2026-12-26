@@ -97,7 +97,10 @@ impl<'a> Reader<'a> {
 
     fn read(&mut self, depth: usize) -> Result<Value<'a>> {
         self.count += 1;
-        ensure!(depth <= 48 && self.count <= 50_000, "versioned structure too large");
+        ensure!(
+            depth <= 48 && self.count <= 50_000,
+            "versioned structure too large"
+        );
         Ok(match self.byte()? {
             0 => {
                 let mut values = Vec::new();
@@ -133,7 +136,10 @@ impl<'a> Reader<'a> {
                     let tag = self.vint()?;
                     ensure!((0..=100_000).contains(&tag), "invalid versioned tag");
                     let value = self.read(depth + 1)?;
-                    ensure!(fields.insert(tag, value).is_none(), "duplicate versioned tag");
+                    ensure!(
+                        fields.insert(tag, value).is_none(),
+                        "duplicate versioned tag"
+                    );
                 }
                 Value::Object(fields)
             }
@@ -155,10 +161,16 @@ pub fn parse_details(raw: &[u8]) -> Result<Replay> {
     let Value::Array(rows) = root.field(0) else {
         bail!("missing replay player list");
     };
-    ensure!(!rows.is_empty() && rows.len() <= 16, "invalid replay player count");
+    ensure!(
+        !rows.is_empty() && rows.len() <= 16,
+        "invalid replay player count"
+    );
     // Blizzard m_timeUTC is Windows FILETIME in 100 ns units.
     const EPOCH: i64 = 116_444_736_000_000_000;
-    let recorded_at = root.field(5).number().filter(|n| *n > EPOCH)
+    let recorded_at = root
+        .field(5)
+        .number()
+        .filter(|n| *n > EPOCH)
         .map_or(0, |ticks| (ticks - EPOCH) / 10_000);
     let mut players = Vec::with_capacity(rows.len());
     for row in rows {
@@ -192,7 +204,11 @@ pub fn parse_details(raw: &[u8]) -> Result<Replay> {
             team: row.field(5).number().unwrap_or(-1),
         });
     }
-    Ok(Replay { map: root.field(1).text(), players, recorded_at })
+    Ok(Replay {
+        map: root.field(1).text(),
+        players,
+        recorded_at,
+    })
 }
 
 /// Nicknames are permitted only for read-only inspection. The automatic
@@ -208,6 +224,9 @@ pub fn find_outcome(replay: &Replay, name: &str, toon: &str) -> Result<Player> {
     });
     let selected = matches.next().context("player missing from this replay")?;
     ensure!(matches.next().is_none(), "multiple replay players match");
-    ensure!(matches!(selected.result.as_str(), "win" | "loss"), "unknown outcome");
+    ensure!(
+        matches!(selected.result.as_str(), "win" | "loss"),
+        "unknown outcome"
+    );
     Ok(selected.clone())
 }

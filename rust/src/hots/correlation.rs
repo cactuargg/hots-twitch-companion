@@ -34,7 +34,10 @@ impl MatchBinding {
     pub fn observe(&mut self, snapshot: &Snapshot, key: &str) {
         if self.lobby_key != key
             && !snapshot.sha256.is_empty()
-            && self.lobby.as_ref().is_some_and(|s| s.sha256 == snapshot.sha256)
+            && self
+                .lobby
+                .as_ref()
+                .is_some_and(|s| s.sha256 == snapshot.sha256)
         {
             // We cannot distinguish a rewrite from a second match sharing
             // these bytes. A later observation may never clear uncertainty.
@@ -62,12 +65,19 @@ pub struct Blocked {
 
 impl Blocked {
     fn new(code: &str, file: &str, detail: impl ToString) -> Self {
-        Self { code: code.to_owned(), file: file.to_owned(), detail: detail.to_string() }
+        Self {
+            code: code.to_owned(),
+            file: file.to_owned(),
+            detail: detail.to_string(),
+        }
     }
 }
 
 pub fn participant_toons(lobby: &BattleLobby) -> Result<HashSet<&str>> {
-    ensure!(lobby.team_size == "5v5", "automatic correlation requires a 5v5 lobby");
+    ensure!(
+        lobby.team_size == "5v5",
+        "automatic correlation requires a 5v5 lobby"
+    );
     ensure!(
         lobby.custom || matches!(lobby.amm_id, 50001 | 50051 | 50091 | 50101),
         "unsupported matchmaking mode"
@@ -79,7 +89,10 @@ pub fn participant_toons(lobby: &BattleLobby) -> Result<HashSet<&str>> {
         }
         ensure!(player.role == "Part", "unexpected lobby role");
         if player.slot_type == "Comp" {
-            ensure!(lobby.custom && player.toon_handle.is_empty(), "unexpected AI slot");
+            ensure!(
+                lobby.custom && player.toon_handle.is_empty(),
+                "unexpected AI slot"
+            );
             continue;
         }
         ensure!(
@@ -90,18 +103,28 @@ pub fn participant_toons(lobby: &BattleLobby) -> Result<HashSet<&str>> {
         );
     }
     ensure!(!ids.is_empty(), "no human participants");
-    ensure!(lobby.custom || ids.len() == 10, "expected ten human participants");
+    ensure!(
+        lobby.custom || ids.len() == 10,
+        "expected ten human participants"
+    );
     Ok(ids)
 }
 
-pub(super) fn correlated_outcome(replay: &Replay, lobby: &BattleLobby, toon: &str) -> Result<Player> {
+pub(super) fn correlated_outcome(
+    replay: &Replay,
+    lobby: &BattleLobby,
+    toon: &str,
+) -> Result<Player> {
     let ids = participant_toons(lobby)?;
     ensure!(ids.contains(toon), "tracked account is not a participant");
 
     // For custom matches with AI, require every occupied participant slot and
     // verify the team split where the lobby provides explicit T1/T2 attributes.
     let participants: Vec<_> = lobby.players.iter().filter(|p| p.role == "Part").collect();
-    ensure!(participants.len() == replay.players.len(), "roster size mismatch");
+    ensure!(
+        participants.len() == replay.players.len(),
+        "roster size mismatch"
+    );
     let mut seen = HashSet::new();
     let mut counts = [0usize; 2];
     let mut results = [0; 2];
@@ -111,10 +134,18 @@ pub(super) fn correlated_outcome(replay: &Replay, lobby: &BattleLobby, toon: &st
         let team = player.team as usize;
         let team_name = if team == 0 { "T1" } else { "T2" };
         if ids.contains(player.toon_handle.as_str()) {
-            ensure!(seen.insert(player.toon_handle.as_str()), "duplicate replay participant");
-            let slot = participants.iter().find(|p| p.toon_handle == player.toon_handle)
+            ensure!(
+                seen.insert(player.toon_handle.as_str()),
+                "duplicate replay participant"
+            );
+            let slot = participants
+                .iter()
+                .find(|p| p.toon_handle == player.toon_handle)
                 .context("missing lobby participant")?;
-            ensure!(slot.team.is_empty() || slot.team == team_name, "player team mismatch");
+            ensure!(
+                slot.team.is_empty() || slot.team == team_name,
+                "player team mismatch"
+            );
             if player.toon_handle == toon {
                 selected = Some(player.clone());
             }
@@ -126,15 +157,24 @@ pub(super) fn correlated_outcome(replay: &Replay, lobby: &BattleLobby, toon: &st
             );
         }
         ensure!(
-            matches!((player.result_code, player.result.as_str()), (1, "win") | (2, "loss")),
+            matches!(
+                (player.result_code, player.result.as_str()),
+                (1, "win") | (2, "loss")
+            ),
             "unknown replay outcome"
         );
-        ensure!(results[team] == 0 || results[team] == player.result_code, "inconsistent team result");
+        ensure!(
+            results[team] == 0 || results[team] == player.result_code,
+            "inconsistent team result"
+        );
         results[team] = player.result_code;
         counts[team] += 1;
     }
     ensure!(seen.len() == ids.len(), "missing human participant");
-    ensure!(counts.iter().all(|n| (1..=5).contains(n)), "invalid team size");
+    ensure!(
+        counts.iter().all(|n| (1..=5).contains(n)),
+        "invalid team size"
+    );
     ensure!(results[0] != results[1], "teams have the same outcome");
     for (team, label) in ["T1", "T2"].iter().enumerate() {
         let known = participants.iter().filter(|p| p.team == *label).count();
@@ -155,7 +195,10 @@ fn candidate(
         return Ok(None);
     }
     let lobby = parse_lobby(&member)?;
-    ensure!(snapshot.data.as_ref() == Some(&lobby), "embedded lobby differs from bound data");
+    ensure!(
+        snapshot.data.as_ref() == Some(&lobby),
+        "embedded lobby differs from bound data"
+    );
     let replay = parse_details(&read_mpq_member(&raw, "replay.details")?)?;
     ensure!(
         replay.recorded_at > 0
@@ -164,7 +207,12 @@ fn candidate(
         "game clock outside observation window"
     );
     let player = correlated_outcome(&replay, &lobby, toon)?;
-    let found = CorrelatedReplay { path: file.path.clone(), player, #[cfg(test)] replay };
+    let found = CorrelatedReplay {
+        path: file.path.clone(),
+        player,
+        #[cfg(test)]
+        replay,
+    };
     Ok(Some((content_sha(&raw), found)))
 }
 
@@ -179,17 +227,29 @@ pub fn correlate(
     if binding.ambiguous {
         return Err(Blocked::new("correlation_ambiguous", "", ""));
     }
-    let snapshot = binding.lobby.as_ref()
+    let snapshot = binding
+        .lobby
+        .as_ref()
         .filter(|s| s.status == "roster_parsed" && s.sha256.len() == 64 && s.modified_at > 0)
         .ok_or_else(unavailable)?;
     let lobby = snapshot.data.as_ref().ok_or_else(unavailable)?;
     let ids = participant_toons(lobby)
         .map_err(|error| Blocked::new("correlation_unavailable", "", error))?;
     if !ids.contains(binding.player_toon.as_str()) {
-        return Err(Blocked::new("correlation_unavailable", "", "tracked account missing"));
+        return Err(Blocked::new(
+            "correlation_unavailable",
+            "",
+            "tracked account missing",
+        ));
     }
-    if started_at <= 0 || !(-2_000..=120_000).contains(&started_at.saturating_sub(snapshot.modified_at)) {
-        return Err(Blocked::new("correlation_unavailable", "", "lobby outside prediction window"));
+    if started_at <= 0
+        || !(-2_000..=120_000).contains(&started_at.saturating_sub(snapshot.modified_at))
+    {
+        return Err(Blocked::new(
+            "correlation_unavailable",
+            "",
+            "lobby outside prediction window",
+        ));
     }
 
     let files = candidates(custom, snapshot.modified_at.saturating_sub(2_000))
@@ -208,7 +268,11 @@ pub fn correlate(
         match candidate(&file, snapshot, &binding.player_toon, now) {
             Ok(Some((id, matched))) => {
                 if found.as_ref().is_some_and(|(previous, _)| *previous != id) {
-                    return Err(Blocked::new("correlation_ambiguous", "", "multiple matching archives"));
+                    return Err(Blocked::new(
+                        "correlation_ambiguous",
+                        "",
+                        "multiple matching archives",
+                    ));
                 }
                 found = Some((id, matched));
             }
@@ -219,6 +283,7 @@ pub fn correlate(
     if let Some(reason) = pending {
         return Err(reason);
     }
-    found.map(|(_, matched)| matched)
+    found
+        .map(|(_, matched)| matched)
         .ok_or_else(|| Blocked::new("correlation_mismatch", "", ""))
 }

@@ -6,7 +6,10 @@ use std::sync::LazyLock;
 const HEROES: &[(&str, [&str; 4])] = &[
     ("Abat", ["Abathur", "Абатур", "Abathur", "Abathur"]),
     ("Alar", ["Alarak", "Аларак", "Alarak", "Alarak"]),
-    ("Alex", ["Alexstrasza", "Алекстраза", "Alexstrasza", "Alexstrasza"]),
+    (
+        "Alex",
+        ["Alexstrasza", "Алекстраза", "Alexstrasza", "Alexstrasza"],
+    ),
     ("Amaz", ["Cassia", "Кассия", "Amazon", "Cassia"]),
     ("HANA", ["Ana", "Ана", "Ana", "Ana"]),
     ("Andu", ["Anduin", "Андуин", "Anduin", "Anduin"]),
@@ -22,13 +25,19 @@ const HEROES: &[(&str, [&str; 4])] = &[
     ("Chro", ["Chromie", "Хроми", "Chromie", "Chromie"]),
     ("Crus", ["Johanna", "Джоанна", "Crusader", "Johanna"]),
     ("DVA0", ["D.Va", "D.Va", "DVa", "DVa"]),
-    ("DEAT", ["Deathwing", "Смертокрыл", "Deathwing", "Deathwing"]),
+    (
+        "DEAT",
+        ["Deathwing", "Смертокрыл", "Deathwing", "Deathwing"],
+    ),
     ("DECK", ["Deckard", "Декард", "Deckard", "Deckard"]),
     ("Deha", ["Dehaka", "Дехака", "Dehaka", "Dehaka"]),
     ("Demo", ["Valla", "Валла", "DemonHunter", "Valla"]),
     ("Diab", ["Diablo", "Диабло", "Diablo", "Diablo"]),
     ("Drya", ["Lunara", "Лунара", "Dryad", "Lunara"]),
-    ("Faer", ["Brightwing", "Светик", "FaerieDragon", "Brightwing"]),
+    (
+        "Faer",
+        ["Brightwing", "Светик", "FaerieDragon", "Brightwing"],
+    ),
     ("Fals", ["Falstad", "Фалстад", "Falstad", "Falstad"]),
     ("FENX", ["Fenix", "Феникс", "Fenix", "Fenix"]),
     ("Fire", ["Blaze", "Блэйз", "Firebat", "Blaze"]),
@@ -44,18 +53,32 @@ const HEROES: &[(&str, [&str; 4])] = &[
     ("Jain", ["Jaina", "Джайна", "Jaina", "Jaina"]),
     ("Junk", ["Junkrat", "Крысавчик", "Junkrat", "Junkrat"]),
     ("Kael", ["Kael'thas", "Кель'тас", "Kaelthas", "Kaelthas"]),
-    ("KelT", ["Kel'Thuzad", "Кел'Тузад", "KelThuzad", "KelThuzad"]),
+    (
+        "KelT",
+        ["Kel'Thuzad", "Кел'Тузад", "KelThuzad", "KelThuzad"],
+    ),
     ("Kerr", ["Kerrigan", "Керриган", "Kerrigan", "Kerrigan"]),
     ("L90E", ["E.T.C.", "E.T.C.", "L90ETC", "ETC"]),
     ("Leor", ["Leoric", "Леорик", "Leoric", "Leoric"]),
     ("LiLi", ["Li Li", "Ли Ли", "LiLi", "LiLi"]),
-    ("Lost", ["The Lost Vikings", "Потерявшиеся викинги", "LostVikings", "LostVikings"]),
+    (
+        "Lost",
+        [
+            "The Lost Vikings",
+            "Потерявшиеся викинги",
+            "LostVikings",
+            "LostVikings",
+        ],
+    ),
     ("Luci", ["Lúcio", "Лусио", "Lucio", "Lucio"]),
     ("Maie", ["Maiev", "Майев", "Maiev", "Maiev"]),
     ("MalG", ["Mal'Ganis", "Мал'Ганис", "MalGanis", "MalGanis"]),
     ("Malf", ["Malfurion", "Малфурион", "Malfurion", "Malfurion"]),
     ("MALT", ["Malthael", "Малтаэль", "Malthael", "Malthael"]),
-    ("Medi", ["Lt. Morales", "Лейтенант Моралес", "Medic", "LtMorales"]),
+    (
+        "Medi",
+        ["Lt. Morales", "Лейтенант Моралес", "Medic", "LtMorales"],
+    ),
     ("Mdvh", ["Medivh", "Медив", "Medivh", "Medivh"]),
     ("HMEI", ["Mei", "Мэй", "MeiOW", "Mei"]),
     ("MEPH", ["Mephisto", "Мефисто", "Mephisto", "Mephisto"]),
@@ -72,7 +95,10 @@ const HEROES: &[(&str, [&str; 4])] = &[
     ("Rehg", ["Rehgar", "Регар", "Rehgar", "Rehgar"]),
     ("Rexx", ["Rexxar", "Рексар", "Rexxar", "Rexxar"]),
     ("Samu", ["Samuro", "Самуро", "Samuro", "Samuro"]),
-    ("Sgth", ["Sgt. Hammer", "Сержант Кувалда", "SgtHammer", "SgtHammer"]),
+    (
+        "Sgth",
+        ["Sgt. Hammer", "Сержант Кувалда", "SgtHammer", "SgtHammer"],
+    ),
     ("Stit", ["Stitches", "Стежок", "Stitches", "Stitches"]),
     ("STUK", ["Stukov", "Стуков", "Stukov", "Stukov"]),
     ("Sylv", ["Sylvanas", "Сильвана", "Sylvanas", "Sylvanas"]),
@@ -110,13 +136,17 @@ static CATALOG: LazyLock<Catalog> = LazyLock::new(|| {
         for name in names {
             catalog.by_name.insert(normalized(name), code);
         }
-        catalog.search.insert(names[0].to_lowercase(), names.join("\0").to_lowercase());
+        catalog
+            .search
+            .insert(names[0].to_lowercase(), names.join("\0").to_lowercase());
     }
     catalog
 });
 
 pub fn hero_name(code: &str, language: &str) -> String {
-    CATALOG.by_code.get(code.trim())
+    CATALOG
+        .by_code
+        .get(code.trim())
         .map(|hero| hero[usize::from(language == "ru")].to_owned())
         .unwrap_or_default()
 }
@@ -135,13 +165,19 @@ pub fn hero_matches(code: &str, name: &str) -> bool {
 // Keep the original lowercase English keys, including punctuation. Unknown
 // heroes retain their original comparison rules and are never guessed.
 pub(crate) fn hero_key(name: &str) -> String {
-    CATALOG.by_name.get(&normalized(name))
+    CATALOG
+        .by_name
+        .get(&normalized(name))
         .map(|code| CATALOG.by_code[*code][0].to_lowercase())
         .unwrap_or_else(|| name.trim().to_lowercase())
 }
 
 pub(crate) fn hero_search_names(key: &str) -> &'static str {
-    CATALOG.search.get(key).map(String::as_str).unwrap_or_default()
+    CATALOG
+        .search
+        .get(key)
+        .map(String::as_str)
+        .unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -159,8 +195,13 @@ mod tests {
             }
         }
         for (alias, key) in [
-            ("Ли-Мин", "li-ming"), ("Wizard", "li-ming"), ("ETC", "e.t.c."), ("Lucio", "lúcio"),
-            (" Brand-New ", "brand-new"), ("Brand New", "brand new"), ("???", "???"),
+            ("Ли-Мин", "li-ming"),
+            ("Wizard", "li-ming"),
+            ("ETC", "e.t.c."),
+            ("Lucio", "lúcio"),
+            (" Brand-New ", "brand-new"),
+            ("Brand New", "brand new"),
+            ("???", "???"),
         ] {
             assert_eq!(hero_key(alias), key);
         }

@@ -1,5 +1,7 @@
 //! Append-only replay statistics. Only the private dashboard sees account IDs.
-use crate::hots::{hero_key, hero_matches, hero_name, hero_search_names, BattleLobby, LobbyPlayer, Player, Replay};
+use crate::hots::{
+    hero_key, hero_matches, hero_name, hero_search_names, BattleLobby, LobbyPlayer, Player, Replay,
+};
 use anyhow::{ensure, Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -7,7 +9,14 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-const MODES: [Option<u32>; 6] = [None, Some(0), Some(50001), Some(50051), Some(50091), Some(50101)];
+const MODES: [Option<u32>; 6] = [
+    None,
+    Some(0),
+    Some(50001),
+    Some(50051),
+    Some(50091),
+    Some(50101),
+];
 const PAGE_SIZE: usize = 25;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -34,7 +43,10 @@ fn records_or_empty<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Record
 
 impl Default for Archive {
     fn default() -> Self {
-        Self { version: 1, matches: vec![] }
+        Self {
+            version: 1,
+            matches: vec![],
+        }
     }
 }
 
@@ -48,7 +60,10 @@ pub struct Stats {
 }
 
 fn validate(record: &Record) -> Result<()> {
-    ensure!(!record.id.is_empty() && record.replay.recorded_at > 0, "invalid replay statistics record");
+    ensure!(
+        !record.id.is_empty() && record.replay.recorded_at > 0,
+        "invalid replay statistics record"
+    );
     Ok(())
 }
 
@@ -56,7 +71,10 @@ impl Stats {
     pub fn open(dir: &Path) -> Result<Self> {
         let path = dir.join("replay-statistics.json");
         let archive: Archive = crate::load_json(&path)?;
-        ensure!(archive.version == 1, "unsupported replay statistics version");
+        ensure!(
+            archive.version == 1,
+            "unsupported replay statistics version"
+        );
         let mut stats = Self {
             path,
             archive,
@@ -69,7 +87,10 @@ impl Stats {
             validate(record)?;
         }
         stats.index_from(0);
-        ensure!(stats.by_id.len() == stats.revision(), "duplicate replay in statistics database");
+        ensure!(
+            stats.by_id.len() == stats.revision(),
+            "duplicate replay in statistics database"
+        );
         Ok(stats)
     }
 
@@ -125,16 +146,25 @@ impl Stats {
         let mode = match param("mode") {
             "" | "all" => None,
             key => {
-                ensure!(key.bytes().all(|c| c.is_ascii_digit()), "invalid statistics mode");
+                ensure!(
+                    key.bytes().all(|c| c.is_ascii_digit()),
+                    "invalid statistics mode"
+                );
                 Some(key.parse::<u32>().context("invalid statistics mode")?)
             }
         };
-        let index = MODES.iter().position(|&m| m == mode).context("unsupported statistics mode")?;
+        let index = MODES
+            .iter()
+            .position(|&m| m == mode)
+            .context("unsupported statistics mode")?;
         let kind = match param("kind") {
             "" => "heroes",
             k => k,
         };
-        ensure!(matches!(kind, "heroes" | "players"), "invalid statistics kind");
+        ensure!(
+            matches!(kind, "heroes" | "players"),
+            "invalid statistics kind"
+        );
         let player = param("player").trim().to_lowercase();
         let search = param("search").trim().to_lowercase();
         let page = param("page").parse::<usize>().unwrap_or(1).max(1);
@@ -144,7 +174,11 @@ impl Stats {
         } else if player.is_empty() {
             &stats.heroes
         } else {
-            stats.personal.get(&player).map(Vec::as_slice).unwrap_or_default()
+            stats
+                .personal
+                .get(&player)
+                .map(Vec::as_slice)
+                .unwrap_or_default()
         };
         // Retain at most one page even for a broad search in a large archive.
         let mut rows: Vec<&Row> = Vec::with_capacity(PAGE_SIZE);
@@ -155,8 +189,10 @@ impl Stats {
             rows.extend(source[first..].iter().take(PAGE_SIZE));
         } else {
             for row in source {
-                if !row.key.contains(&search) && !row.search_name.contains(&search)
-                    && (kind == "players" || !hero_search_names(&row.key).contains(&search)) {
+                if !row.key.contains(&search)
+                    && !row.search_name.contains(&search)
+                    && (kind == "players" || !hero_search_names(&row.key).contains(&search))
+                {
                     continue;
                 }
                 if total / PAGE_SIZE < page {
@@ -178,7 +214,15 @@ impl Stats {
         }))
     }
 
-    pub fn widget(&self, lobby: &BattleLobby, toon: &str, name: &str, lang: &str, enabled: bool, observed: i64) -> Value {
+    pub fn widget(
+        &self,
+        lobby: &BattleLobby,
+        toon: &str,
+        name: &str,
+        lang: &str,
+        enabled: bool,
+        observed: i64,
+    ) -> Value {
         let key = WidgetKey {
             lobby: lobby.clone(),
             toon: toon.trim().to_ascii_lowercase(),
@@ -193,10 +237,12 @@ impl Stats {
                 return value.clone();
             }
         }
-        let value = build_widget(&self.archive.matches, &key).unwrap_or_else(|| json!({
-            "phase":"waiting", "enabled":enabled, "language":lang, "mode":0,
-            "heroPending":false, "estimate":null, "streamer":{}, "familiar":[],
-        }));
+        let value = build_widget(&self.archive.matches, &key).unwrap_or_else(|| {
+            json!({
+                "phase":"waiting", "enabled":enabled, "language":lang, "mode":0,
+                "heroPending":false, "estimate":null, "streamer":{}, "familiar":[],
+            })
+        });
         *cache = Some((key, value.clone()));
         value
     }
@@ -204,11 +250,16 @@ impl Stats {
 
 fn human(id: &str) -> bool {
     fn number(part: Option<&str>) -> bool {
-        part.is_some_and(|s| !s.is_empty() && !s.starts_with('0') && s.bytes().all(|c| c.is_ascii_digit()))
+        part.is_some_and(|s| {
+            !s.is_empty() && !s.starts_with('0') && s.bytes().all(|c| c.is_ascii_digit())
+        })
     }
     let mut parts = id.split('-');
-    number(parts.next()) && parts.next() == Some("hero") && number(parts.next())
-        && number(parts.next()) && parts.next().is_none()
+    number(parts.next())
+        && parts.next() == Some("hero")
+        && number(parts.next())
+        && number(parts.next())
+        && parts.next().is_none()
 }
 
 // Duplicate IDs invalidate every occurrence, even if only one has a known result.
@@ -252,13 +303,16 @@ fn count(rows: &mut Groups, key: &str, name: &str, won: bool, at: i64) {
 }
 
 fn ranked_rows(groups: Groups) -> Vec<Row> {
-    let mut rows: Vec<_> = groups.into_iter().map(|(key, mut row)| {
-        row.key = key;
-        row.search_name = row.name.to_lowercase();
-        row.games = row.wins + row.losses;
-        row.win_rate = 100.0 * row.wins as f64 / row.games as f64;
-        row
-    }).collect();
+    let mut rows: Vec<_> = groups
+        .into_iter()
+        .map(|(key, mut row)| {
+            row.key = key;
+            row.search_name = row.name.to_lowercase();
+            row.games = row.wins + row.losses;
+            row.win_rate = 100.0 * row.wins as f64 / row.games as f64;
+            row
+        })
+        .collect();
     rows.sort_unstable_by(|a, b| b.games.cmp(&a.games).then_with(|| a.key.cmp(&b.key)));
     rows
 }
@@ -293,7 +347,11 @@ fn summarize(records: &[Record], mode: Option<u32>) -> Summary {
         result.observations += people.len();
         result.skipped += record.replay.players.len() - people.len();
         for (id, p) in people {
-            let name = if p.name.is_empty() { &p.toon_handle } else { &p.name };
+            let name = if p.name.is_empty() {
+                &p.toon_handle
+            } else {
+                &p.name
+            };
             let won = p.result == "win";
             count(&mut players, &id, name, won, at);
             let hero = p.hero.trim();
@@ -306,7 +364,10 @@ fn summarize(records: &[Record], mode: Option<u32>) -> Summary {
     }
     result.players = ranked_rows(players);
     result.heroes = ranked_rows(heroes);
-    result.personal = personal.into_iter().map(|(id, rows)| (id, ranked_rows(rows))).collect();
+    result.personal = personal
+        .into_iter()
+        .map(|(id, rows)| (id, ranked_rows(rows)))
+        .collect();
     result
 }
 
@@ -397,8 +458,16 @@ fn build_widget(records: &[Record], key: &WidgetKey) -> Option<Value> {
         if !selected && person.overall.games == 0 {
             continue;
         }
-        let hero = if aram { String::new() } else { hero_name(&slot.hero, &key.lang) };
-        let mut name = if selected && !key.name.is_empty() { &key.name[..] } else { &person.name[..] };
+        let hero = if aram {
+            String::new()
+        } else {
+            hero_name(&slot.hero, &key.lang)
+        };
+        let mut name = if selected && !key.name.is_empty() {
+            &key.name[..]
+        } else {
+            &person.name[..]
+        };
         // Never substitute account handles, paths or hashes in a public OBS response.
         if human(&name.trim().to_ascii_lowercase()) || name.eq_ignore_ascii_case(&id) {
             name = "";
@@ -445,13 +514,19 @@ fn consistent_game(players: &HashMap<String, &Player>) -> bool {
         }
         teams[player.team as usize].add(player);
     }
-    teams.iter().all(|t| t.games == 5 && matches!(t.wins, 0 | 5)) && teams[0].wins != teams[1].wins
+    teams
+        .iter()
+        .all(|t| t.games == 5 && matches!(t.wins, 0 | 5))
+        && teams[0].wins != teams[1].wins
 }
 
 // Local uncalibrated estimate. Only complete earlier 5v5 games in the same
 // mode are eligible. Lobby slot order never determines a player's side.
 fn estimate(records: &[Record], lobby: &BattleLobby, toon: &str, before: i64) -> Option<Value> {
-    if lobby.custom || lobby.team_size != "5v5" || !matches!(lobby.amm_id, 50001 | 50051 | 50091 | 50101) {
+    if lobby.custom
+        || lobby.team_size != "5v5"
+        || !matches!(lobby.amm_id, 50001 | 50051 | 50091 | 50101)
+    {
         return None;
     }
     let mut roster = vec![];
@@ -490,7 +565,10 @@ fn estimate(records: &[Record], lobby: &BattleLobby, toon: &str, before: i64) ->
     let mut personal: HashMap<(String, &str), Tally> = HashMap::new();
     let mut aliases = HashMap::new();
     for record in records {
-        if record.mode != lobby.amm_id || record.replay.recorded_at >= before || record.replay.players.len() != 10 {
+        if record.mode != lobby.amm_id
+            || record.replay.recorded_at >= before
+            || record.replay.players.len() != 10
+        {
             continue;
         }
         let unique = observations(&record.replay);
@@ -500,7 +578,10 @@ fn estimate(records: &[Record], lobby: &BattleLobby, toon: &str, before: i64) ->
         matches += 1;
         for (id, p) in unique {
             let code = *aliases.entry(p.hero.as_str()).or_insert_with(|| {
-                codes.iter().copied().find(|code| hero_matches(code, &p.hero))
+                codes
+                    .iter()
+                    .copied()
+                    .find(|code| hero_matches(code, &p.hero))
             });
             if let Some(code) = code {
                 heroes.entry(code).or_default().add(p);
@@ -539,7 +620,9 @@ fn estimate(records: &[Record], lobby: &BattleLobby, toon: &str, before: i64) ->
         return None;
     }
     let percent = 100.0 / (1.0 + (scores[1 - side] - scores[side]).exp());
-    Some(json!({"percent": percent.clamp(20.0, 80.0).round() as u32, "matches": matches, "coverage": coverage}))
+    Some(
+        json!({"percent": percent.clamp(20.0, 80.0).round() as u32, "matches": matches, "coverage": coverage}),
+    )
 }
 
 #[cfg(test)]
@@ -547,27 +630,48 @@ mod tests {
     use super::*;
 
     fn game(at: i64) -> Record {
-        let players = (0..10).map(|i| Player {
-            name: format!("Игрок {i}"),
-            toon_handle: format!("2-Hero-1-{}", i + 1),
-            hero: "Jaina".into(),
-            result: if i < 5 { "win".into() } else { "loss".into() },
-            team: i / 5,
-            ..Default::default()
-        }).collect();
+        let players = (0..10)
+            .map(|i| Player {
+                name: format!("Игрок {i}"),
+                toon_handle: format!("2-Hero-1-{}", i + 1),
+                hero: "Jaina".into(),
+                result: if i < 5 { "win".into() } else { "loss".into() },
+                team: i / 5,
+                ..Default::default()
+            })
+            .collect();
         Record {
-            id: format!("replay-{at}"), mode: 50091, lobby_hash: format!("lobby-{at}"),
-            replay: Replay { recorded_at: at, players, ..Default::default() },
+            id: format!("replay-{at}"),
+            mode: 50091,
+            lobby_hash: format!("lobby-{at}"),
+            replay: Replay {
+                recorded_at: at,
+                players,
+                ..Default::default()
+            },
         }
     }
 
     fn lobby() -> BattleLobby {
-        let players = game(1).replay.players.into_iter().map(|p| LobbyPlayer {
-            toon_handle: p.toon_handle, role: "Part".into(),
-            slot_type: "Humn".into(), hero: "Jain".into(), team: format!("T{}", p.team + 1),
+        let players = game(1)
+            .replay
+            .players
+            .into_iter()
+            .map(|p| LobbyPlayer {
+                toon_handle: p.toon_handle,
+                role: "Part".into(),
+                slot_type: "Humn".into(),
+                hero: "Jain".into(),
+                team: format!("T{}", p.team + 1),
+                ..Default::default()
+            })
+            .collect();
+        BattleLobby {
+            amm_id: 50091,
+            team_size: "5v5".into(),
+            players,
             ..Default::default()
-        }).collect();
-        BattleLobby { amm_id: 50091, team_size: "5v5".into(), players, ..Default::default() }
+        }
     }
 
     #[test]
@@ -607,13 +711,17 @@ mod tests {
         ru.replay.players[0].name = "Jaina".into();
         stats.add(vec![ru, game(1)])?;
         let stats = Stats::open(dir.path())?;
-        assert_eq!(stats.get("replay-1").unwrap().replay.players[0].hero, "Jaina");
+        assert_eq!(
+            stats.get("replay-1").unwrap().replay.players[0].hero,
+            "Jaina"
+        );
         let toon = "2-Hero-1-1";
         for (player, games, wins) in [("", 20, 10), (toon, 2, 2)] {
             for search in ["", " JAIn ", "ДЖАЙ", "айна"] {
                 let q = HashMap::from([
-                    ("mode".into(), "50091".into()), ("player".into(), player.into()),
-                    ("search".into(), search.into())
+                    ("mode".into(), "50091".into()),
+                    ("player".into(), player.into()),
+                    ("search".into(), search.into()),
                 ]);
                 let page = stats.query(&q)?;
                 assert_eq!(page["total"], 1);
@@ -624,7 +732,10 @@ mod tests {
                 assert_eq!(row["wins"], wins);
             }
         }
-        let q = HashMap::from([("kind".into(), "players".into()), ("search".into(), "Джайна".into())]);
+        let q = HashMap::from([
+            ("kind".into(), "players".into()),
+            ("search".into(), "Джайна".into()),
+        ]);
         assert_eq!(stats.query(&q)?["total"], 0);
         let widget = stats.widget(&lobby(), toon, "Streamer", "ru", true, 100);
         assert_eq!(widget["streamer"]["onHero"]["games"], 2);
@@ -638,16 +749,27 @@ mod tests {
         let mut sample = game(1);
         for i in 11..=31 {
             sample.replay.players.push(Player {
-                name: format!("Игрок {i}"), toon_handle: format!("2-Hero-1-{i}"),
-                result: "win".into(), ..Default::default()
+                name: format!("Игрок {i}"),
+                toon_handle: format!("2-Hero-1-{i}"),
+                result: "win".into(),
+                ..Default::default()
             });
         }
-        sample.replay.players.push(Player { toon_handle: " 2-HERO-1-1 ".into(), ..Default::default() });
-        sample.replay.players.push(Player { toon_handle: "0--0-0".into(), result: "win".into(), ..Default::default() });
+        sample.replay.players.push(Player {
+            toon_handle: " 2-HERO-1-1 ".into(),
+            ..Default::default()
+        });
+        sample.replay.players.push(Player {
+            toon_handle: "0--0-0".into(),
+            result: "win".into(),
+            ..Default::default()
+        });
         stats.add(vec![sample])?;
         let mut q = HashMap::from([
-            ("kind".into(), "players".into()), ("search".into(), " ИГРОК ".into()),
-            ("page".into(), "9999".into()), ("mode".into(), "050091".into()),
+            ("kind".into(), "players".into()),
+            ("search".into(), " ИГРОК ".into()),
+            ("page".into(), "9999".into()),
+            ("mode".into(), "050091".into()),
         ]);
         let page = stats.query(&q)?;
         assert_eq!(page["total"], 30);
@@ -693,7 +815,10 @@ mod tests {
         assert!(aram["streamer"]["onHero"].is_null());
         assert_eq!(aram["heroPending"], true);
         battle.players[1].toon_handle = toon.into();
-        assert_eq!(stats.widget(&battle, toon, "", "ru", true, 100)["phase"], "waiting");
+        assert_eq!(
+            stats.widget(&battle, toon, "", "ru", true, 100)["phase"],
+            "waiting"
+        );
         Ok(())
     }
 
@@ -703,7 +828,16 @@ mod tests {
         let mut records: Vec<_> = (1..=20).map(game).collect();
         let id = "2-hero-1-1";
         assert!(estimate(&records, &battle, id, 100).is_some());
-        assert!(estimate(&records, &BattleLobby { custom:true, ..battle.clone() }, id, 100).is_none());
+        assert!(estimate(
+            &records,
+            &BattleLobby {
+                custom: true,
+                ..battle.clone()
+            },
+            id,
+            100
+        )
+        .is_none());
         records[0].replay.players[0].result = "loss".into();
         assert!(estimate(&records, &battle, id, 100).is_none());
     }

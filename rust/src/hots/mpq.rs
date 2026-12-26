@@ -37,7 +37,11 @@ fn name_hash(name: &str, kind: usize) -> u32 {
     let mut a = Wrapping(0x7fed_7fedu32);
     let mut b = Wrapping(0xeeee_eeeeu32);
     for byte in name.bytes() {
-        let ch = if byte == b'/' { b'\\' } else { byte.to_ascii_uppercase() };
+        let ch = if byte == b'/' {
+            b'\\'
+        } else {
+            byte.to_ascii_uppercase()
+        };
         a = Wrapping(TABLE[kind * 256 + ch as usize]) ^ (a + b);
         b = Wrapping(ch as u32) + a + b + (b << 5) + Wrapping(3);
     }
@@ -77,7 +81,9 @@ fn directory(data: &[u8], name: &str, offset: u32, count: u32) -> Result<Vec<[u3
 fn append_unit(dst: &mut Vec<u8>, raw: &[u8], expected: usize, compressed: bool) -> Result<()> {
     let start = dst.len();
     if compressed && raw.len() < expected {
-        let (codec, input) = raw.split_first().context("missing MPQ compression header")?;
+        let (codec, input) = raw
+            .split_first()
+            .context("missing MPQ compression header")?;
         let limit = expected as u64 + 1;
         match *codec {
             0x02 => ZlibDecoder::new(input).take(limit).read_to_end(dst)?,
@@ -93,7 +99,10 @@ fn append_unit(dst: &mut Vec<u8>, raw: &[u8], expected: usize, compressed: bool)
 }
 
 pub fn read_mpq_member(data: &[u8], name: &str) -> Result<Vec<u8>> {
-    ensure!((32..=MAX_REPLAY).contains(&data.len()), "invalid replay size");
+    ensure!(
+        (32..=MAX_REPLAY).contains(&data.len()),
+        "invalid replay size"
+    );
     let start = if data.starts_with(b"MPQ\x1b") {
         word(data, 8)? as usize
     } else {
@@ -104,16 +113,35 @@ pub fn read_mpq_member(data: &[u8], name: &str) -> Result<Vec<u8>> {
     ensure!(header.starts_with(b"MPQ\x1a"), "invalid MPQ signature");
     let shift = u16::from_le_bytes([header[14], header[15]]);
     ensure!(shift <= 10, "unsupported sector size");
-    let hashes = directory(archive, "(hash table)", word(header, 16)?, word(header, 24)?)?;
-    let blocks = directory(archive, "(block table)", word(header, 20)?, word(header, 28)?)?;
+    let hashes = directory(
+        archive,
+        "(hash table)",
+        word(header, 16)?,
+        word(header, 24)?,
+    )?;
+    let blocks = directory(
+        archive,
+        "(block table)",
+        word(header, 20)?,
+        word(header, 28)?,
+    )?;
     let wanted = (name_hash(name, 1), name_hash(name, 2));
     let mut entries = hashes.iter().filter(|row| (row[0], row[1]) == wanted);
-    let id = entries.next().with_context(|| format!("MPQ member {name} missing"))?[3];
+    let id = entries
+        .next()
+        .with_context(|| format!("MPQ member {name} missing"))?[3];
     ensure!(entries.next().is_none(), "ambiguous MPQ member");
-    let &[offset, packed_size, size, flags] = blocks.get(id as usize).context("invalid MPQ member")?;
+    let &[offset, packed_size, size, flags] =
+        blocks.get(id as usize).context("invalid MPQ member")?;
     let size = size as usize;
-    ensure!(flags & EXISTS != 0 && (1..=MAX_REPLAY).contains(&size), "invalid MPQ size");
-    ensure!(flags & (0x0001_0000 | 0x0100) == 0, "encrypted and PKWARE members are unsupported");
+    ensure!(
+        flags & EXISTS != 0 && (1..=MAX_REPLAY).contains(&size),
+        "invalid MPQ size"
+    );
+    ensure!(
+        flags & (0x0001_0000 | 0x0100) == 0,
+        "encrypted and PKWARE members are unsupported"
+    );
     let packed = slice(archive, offset as usize, packed_size as usize)?;
     let mut output = Vec::with_capacity(size);
     if flags & SINGLE_UNIT != 0 || flags & COMPRESSED == 0 {

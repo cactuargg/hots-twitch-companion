@@ -40,7 +40,9 @@ pub struct ReplayFile {
 }
 
 fn ms(timestamp: SystemTime) -> Result<i64> {
-    Ok(i64::try_from(timestamp.duration_since(UNIX_EPOCH)?.as_millis())?)
+    Ok(i64::try_from(
+        timestamp.duration_since(UNIX_EPOCH)?.as_millis(),
+    )?)
 }
 
 fn replay_file(entry: &DirEntry) -> Result<ReplayFile> {
@@ -60,8 +62,11 @@ fn default_roots(home: Option<PathBuf>, documents: Option<PathBuf>) -> Vec<PathB
     let mut add = |dir: PathBuf| {
         let path = dir.join(GAME);
         if !roots.iter().any(|root: &PathBuf| {
-            root == &path || (cfg!(windows)
-                && root.to_string_lossy().eq_ignore_ascii_case(&path.to_string_lossy()))
+            root == &path
+                || (cfg!(windows)
+                    && root
+                        .to_string_lossy()
+                        .eq_ignore_ascii_case(&path.to_string_lossy()))
         }) {
             roots.push(path);
         }
@@ -86,7 +91,10 @@ pub fn replay_roots(custom: &str) -> Vec<PathBuf> {
 
 fn is_replay(entry: &DirEntry) -> bool {
     !entry.file_type().is_dir()
-        && entry.path().extension().and_then(|ext| ext.to_str())
+        && entry
+            .path()
+            .extension()
+            .and_then(|ext| ext.to_str())
             .is_some_and(|ext| ext.eq_ignore_ascii_case("StormReplay"))
 }
 
@@ -127,7 +135,10 @@ fn inventory_limit(custom: &str, after: i64, limit: usize) -> Result<Vec<ReplayF
         }
         for item in WalkDir::new(root) {
             visited += 1;
-            ensure!(visited <= MAX_VISITED, "replay inventory exceeds 20000 entries");
+            ensure!(
+                visited <= MAX_VISITED,
+                "replay inventory exceeds 20000 entries"
+            );
             let entry = item?;
             if !is_replay(&entry) {
                 continue;
@@ -148,8 +159,12 @@ pub fn find_lobby() -> Option<(PathBuf, String, i64)> {
         .into_iter()
         .take(MAX_VISITED)
         .flatten()
-        .filter(|entry| entry.file_name().to_str()
-            .is_some_and(|name| name.eq_ignore_ascii_case("replay.server.battlelobby")))
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_str()
+                .is_some_and(|name| name.eq_ignore_ascii_case("replay.server.battlelobby"))
+        })
         .filter_map(|entry| replay_file(&entry).ok())
         .filter(|file| file.size > 0)
         .max_by_key(|file| file.timestamp)?;
@@ -167,7 +182,10 @@ fn read_version(
     ensure!(fs::symlink_metadata(path)?.is_file(), "not a regular file");
     let file = File::open(path)?;
     let before = file.metadata()?;
-    ensure!(before.is_file() && (min as u64..=max as u64).contains(&before.len()), "invalid file size or type");
+    ensure!(
+        before.is_file() && (min as u64..=max as u64).contains(&before.len()),
+        "invalid file size or type"
+    );
     let timestamp = before.modified()?;
     if let Some(version) = expected {
         ensure!(
@@ -194,7 +212,11 @@ fn read_version(
 
 pub fn capture(path: &Path) -> Snapshot {
     let mut snapshot = Snapshot {
-        file: path.file_name().unwrap_or_default().to_string_lossy().into_owned(),
+        file: path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned(),
         parser: "battlelobby-roster-v1".to_owned(),
         status: "read_error".to_owned(),
         ..Default::default()
@@ -243,7 +265,11 @@ mod tests {
         let redirected = PathBuf::from("Elsewhere");
         assert_eq!(
             default_roots(Some(home.clone()), Some(redirected.clone())),
-            [redirected.join(GAME), documents.join(GAME), cloud.join(GAME)]
+            [
+                redirected.join(GAME),
+                documents.join(GAME),
+                cloud.join(GAME)
+            ]
         );
         assert_eq!(
             default_roots(Some(home), Some(cloud.clone())),

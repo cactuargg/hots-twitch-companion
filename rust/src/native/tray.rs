@@ -20,7 +20,11 @@ pub struct Tray {
 }
 
 fn labels(ru: bool) -> (&'static str, &'static str) {
-    if ru { ("Открыть", "Выйти") } else { ("Open", "Exit") }
+    if ru {
+        ("Открыть", "Выйти")
+    } else {
+        ("Open", "Exit")
+    }
 }
 
 fn restore(ctx: &Context) {
@@ -39,7 +43,8 @@ impl Tray {
         let pixels = image::load_from_memory_with_format(
             include_bytes!("../../../assets/app.ico"),
             image::ImageFormat::Ico,
-        )?.into_rgba8();
+        )?
+        .into_rgba8();
         let (w, h) = pixels.dimensions();
         let icon = Icon::from_rgba(pixels.into_raw(), w, h)?;
         let menu = Menu::new();
@@ -69,13 +74,24 @@ impl Tray {
             restore(&menu_ctx);
         }));
         TrayIconEvent::set_event_handler(Some(move |event: TrayIconEvent| {
-            if matches!(event, TrayIconEvent::Click {
-                button: MouseButton::Left, button_state: MouseButtonState::Up, ..
-            }) {
+            if matches!(
+                event,
+                TrayIconEvent::Click {
+                    button: MouseButton::Left,
+                    button_state: MouseButtonState::Up,
+                    ..
+                }
+            ) {
                 restore(&ctx);
             }
         }));
-        Ok(Self { _icon: tray, open, exit, ru, exit_requested })
+        Ok(Self {
+            _icon: tray,
+            open,
+            exit,
+            ru,
+            exit_requested,
+        })
     }
 
     pub fn poll(&mut self, ru: bool) -> bool {

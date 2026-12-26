@@ -36,12 +36,19 @@ fn retry_deadline(headers: &HeaderMap, now: i64) -> i64 {
         if let Ok(seconds) = s.parse::<u32>() {
             return Some(now + i64::from(seconds) * 1000);
         }
-        DateTime::parse_from_rfc2822(s).ok().map(|d| d.timestamp_millis())
+        DateTime::parse_from_rfc2822(s)
+            .ok()
+            .map(|d| d.timestamp_millis())
     });
     let reset = get("ratelimit-reset")
         .and_then(|s| s.parse::<i64>().ok())
         .and_then(|n| n.checked_mul(1000));
-    retry.into_iter().chain(reset).max().filter(|t| *t > now).unwrap_or(now + 10_000)
+    retry
+        .into_iter()
+        .chain(reset)
+        .max()
+        .filter(|t| *t > now)
+        .unwrap_or(now + 10_000)
 }
 
 pub(super) struct Transport {
@@ -71,7 +78,9 @@ impl Transport {
     }
 
     pub fn send(&mut self, builder: RequestBuilder) -> Result<Reply> {
-        let request = builder.build().map_err(|_| anyhow!("Invalid Twitch request"))?;
+        let request = builder
+            .build()
+            .map_err(|_| anyhow!("Invalid Twitch request"))?;
         #[cfg(test)]
         if let Some(mock) = self.mock.as_mut() {
             return mock(request);
@@ -89,12 +98,18 @@ impl Transport {
         let retry_at = if status == 429 {
             retry_deadline(response.headers(), Utc::now().timestamp_millis())
         } else {
-            response.take(MAX_BODY + 1).read_to_end(&mut body)
+            response
+                .take(MAX_BODY + 1)
+                .read_to_end(&mut body)
                 .map_err(|_| anyhow!("Cannot read Twitch response"))?;
             ensure!(body.len() as u64 <= MAX_BODY, "Twitch response too large");
             0
         };
-        Ok(Reply { status, body, retry_at })
+        Ok(Reply {
+            status,
+            body,
+            retry_at,
+        })
     }
 }
 
@@ -108,7 +123,10 @@ mod tests {
         headers.insert("retry-after", "5".parse().unwrap());
         headers.insert("ratelimit-reset", "12".parse().unwrap());
         assert_eq!(retry_deadline(&headers, 1000), 12000);
-        headers.insert("retry-after", "Thu, 01 Jan 1970 00:01:00 GMT".parse().unwrap());
+        headers.insert(
+            "retry-after",
+            "Thu, 01 Jan 1970 00:01:00 GMT".parse().unwrap(),
+        );
         assert_eq!(retry_deadline(&headers, 1000), 60000);
         assert!(retry_deadline(&HeaderMap::new(), 1000) > 1000);
     }

@@ -6,31 +6,44 @@ use zeroize::Zeroizing;
 fn reply(status: u16, body: Value) -> Reply {
     Reply {
         status,
-        retry_at: if status == 429 { Utc::now().timestamp_millis() + 90_000 } else { 0 },
+        retry_at: if status == 429 {
+            Utc::now().timestamp_millis() + 90_000
+        } else {
+            0
+        },
         body: Zeroizing::new(serde_json::to_vec(&body).unwrap()),
     }
 }
 
 fn identity(channel: &str) -> Reply {
-    reply(200, json!({
-        "user_id": channel, "login": channel, "client_id": "app", "scopes": [SCOPE]
-    }))
+    reply(
+        200,
+        json!({
+            "user_id": channel, "login": channel, "client_id": "app", "scopes": [SCOPE]
+        }),
+    )
 }
 
 fn opened(points: Value) -> Reply {
-    reply(200, json!({"data": [{
-        "id":"p", "broadcaster_id":"A", "status":"ACTIVE",
-        "outcomes":[
-            {"id":"l", "title":"Loss", "channel_points":points},
-            {"id":"w", "title":"Win", "channel_points":120}
-        ]
-    }]}))
+    reply(
+        200,
+        json!({"data": [{
+            "id":"p", "broadcaster_id":"A", "status":"ACTIVE",
+            "outcomes":[
+                {"id":"l", "title":"Loss", "channel_points":points},
+                {"id":"w", "title":"Win", "channel_points":120}
+            ]
+        }]}),
+    )
 }
 
 fn resolved(winner: &str) -> Reply {
-    reply(200, json!({"data": [{
-        "id":"p", "broadcaster_id":"A", "status":"RESOLVED", "winning_outcome_id":winner
-    }]}))
+    reply(
+        200,
+        json!({"data": [{
+            "id":"p", "broadcaster_id":"A", "status":"RESOLVED", "winning_outcome_id":winner
+        }]}),
+    )
 }
 
 type Calls = Arc<Mutex<Vec<(String, Value)>>>;
@@ -49,9 +62,15 @@ fn client(dir: &Path, responses: Vec<Reply>) -> (Twitch, Calls) {
     let recorded = calls.clone();
     let mut replies = VecDeque::from(responses);
     t.transport.mock = Some(Box::new(move |request| {
-        let body = request.body().and_then(|b| b.as_bytes())
-            .and_then(|b| serde_json::from_slice::<Value>(b).ok()).unwrap_or_default();
-        recorded.lock().unwrap().push((request.method().to_string(), body));
+        let body = request
+            .body()
+            .and_then(|b| b.as_bytes())
+            .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+            .unwrap_or_default();
+        recorded
+            .lock()
+            .unwrap()
+            .push((request.method().to_string(), body));
         Ok(replies.pop_front().expect("unexpected Twitch request"))
     }));
     (t, calls)
@@ -60,8 +79,14 @@ fn client(dir: &Path, responses: Vec<Reply>) -> (Twitch, Calls) {
 #[test]
 fn ambiguous_creation_does_not_repeat_post() {
     let dir = tempfile::tempdir().unwrap();
-    let (mut t, calls) = client(dir.path(), vec![identity("A"), reply(200, json!({"data":[]})),
-        reply(503, json!({"error":"private test value"}))]);
+    let (mut t, calls) = client(
+        dir.path(),
+        vec![
+            identity("A"),
+            reply(200, json!({"data":[]})),
+            reply(503, json!({"error":"private test value"})),
+        ],
+    );
     assert_eq!(t.preflight().unwrap(), "A");
     let err = t.create("A", 120, "Result?", "Win", "Loss").unwrap_err();
     assert!(!err.to_string().contains("private test value"));
@@ -81,7 +106,11 @@ fn creation_checks_ids_not_outcome_order() {
 #[test]
 fn missing_history_and_open_predictions_block_creation() {
     let dir = tempfile::tempdir().unwrap();
-    for history in [reply(200, json!({})), reply(200, json!({"data":null})), opened(json!(0))] {
+    for history in [
+        reply(200, json!({})),
+        reply(200, json!({"data":null})),
+        opened(json!(0)),
+    ] {
         let (mut t, _) = client(dir.path(), vec![identity("A"), history]);
         assert!(t.preflight().is_err());
     }
@@ -90,9 +119,16 @@ fn missing_history_and_open_predictions_block_creation() {
 #[test]
 fn read_only_sync_and_zero_points_do_not_patch() {
     let dir = tempfile::tempdir().unwrap();
-    let (mut t, calls) = client(dir.path(), vec![
-        opened(json!(0)), opened(Value::Null), opened(json!(1)), resolved("l"), resolved("other")
-    ]);
+    let (mut t, calls) = client(
+        dir.path(),
+        vec![
+            opened(json!(0)),
+            opened(Value::Null),
+            opened(json!(1)),
+            resolved("l"),
+            resolved("other"),
+        ],
+    );
     assert_eq!(t.finish("A", "p", "w", "l", "win").unwrap(), "zero_points");
     assert!(t.finish("A", "p", "w", "l", "loss").is_err());
     assert!(t.finish("A", "p", "w", "l", "sync").is_err());
@@ -114,7 +150,11 @@ fn malformed_or_wrong_identity_cannot_pay_points() {
 #[test]
 fn unexpected_patch_is_reconciled_by_get() {
     let dir = tempfile::tempdir().unwrap();
-    for response in [reply(502, json!({})), resolved("l"), reply(200, json!({"data":[]}))] {
+    for response in [
+        reply(502, json!({})),
+        resolved("l"),
+        reply(200, json!({"data":[]})),
+    ] {
         let (mut t, calls) = client(dir.path(), vec![opened(json!(42)), response, resolved("w")]);
         assert_eq!(t.finish("A", "p", "w", "l", "win").unwrap(), "win");
         let calls = calls.lock().unwrap();
@@ -141,14 +181,23 @@ fn refund_and_cooldown() {
 #[test]
 fn device_flow_enforces_interval_and_channel_ownership() {
     let dir = tempfile::tempdir().unwrap();
-    let (mut t, calls) = client(dir.path(), vec![
-        reply(200, json!({"user_code":"PUBLIC","device_code":"PRIVATE","interval":1,
-            "expires_in":600,"verification_uri":"https://example.test/activate"})),
-        reply(400, json!({"message":"authorization_pending"})),
-        reply(400, json!({"error":"slow_down"})),
-        reply(200, json!({"access_token":"new","refresh_token":"refresh","expires_in":14400})),
-        identity("B"),
-    ]);
+    let (mut t, calls) = client(
+        dir.path(),
+        vec![
+            reply(
+                200,
+                json!({"user_code":"PUBLIC","device_code":"PRIVATE","interval":1,
+            "expires_in":600,"verification_uri":"https://example.test/activate"}),
+            ),
+            reply(400, json!({"message":"authorization_pending"})),
+            reply(400, json!({"error":"slow_down"})),
+            reply(
+                200,
+                json!({"access_token":"new","refresh_token":"refresh","expires_in":14400}),
+            ),
+            identity("B"),
+        ],
+    );
     let code = t.start_auth().unwrap();
     assert_eq!(code, json!({"code":"PUBLIC","verificationUri":ACTIVATE}));
     t.poll_auth(Some("A")).unwrap();
@@ -169,11 +218,17 @@ fn device_flow_enforces_interval_and_channel_ownership() {
 #[test]
 fn refresh_retries_disk_before_network() {
     let dir = tempfile::tempdir().unwrap();
-    let (mut t, calls) = client(dir.path(), vec![
-        reply(401, json!({})),
-        reply(200, json!({"access_token":"rotated","refresh_token":"next","expires_in":14400})),
-        identity("A"),
-    ]);
+    let (mut t, calls) = client(
+        dir.path(),
+        vec![
+            reply(401, json!({})),
+            reply(
+                200,
+                json!({"access_token":"rotated","refresh_token":"next","expires_in":14400}),
+            ),
+            identity("A"),
+        ],
+    );
     t.path = dir.path().to_owned(); // Cannot replace a directory with a token file.
     assert!(t.validate().is_err());
     assert!(t.validate().is_err());
@@ -190,12 +245,16 @@ fn refresh_retries_disk_before_network() {
 
 #[test]
 fn zero_points_latches_refund_before_patch_and_survives_restart() {
-    use crate::{load_json, prediction::{Monitor, State}};
+    use crate::{
+        load_json,
+        prediction::{Monitor, State},
+    };
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("state.json");
     let state: State = serde_json::from_value(json!({"active":{
         "id":"p","broadcasterId":"A","winId":"w","lossId":"l","startedAt":1
-    }})).unwrap();
+    }}))
+    .unwrap();
     let mut monitor = Monitor::new(state);
     let (mut t, _) = client(dir.path(), vec![]);
     let persisted = path.clone();
@@ -229,10 +288,18 @@ fn zero_points_latches_refund_before_patch_and_survives_restart() {
     assert!(saved["active"]["settlement"]["retryAt"].as_i64().unwrap() >= t.retry_at());
     let mut restored = Monitor::new(load_json(&path).unwrap());
     assert!(restored.settle(&path, &mut t, "loss", "manual").is_err());
-    let (mut joined, calls) = client(dir.path(), vec![reply(200, json!({"data":[
-        {"id":"p", "broadcaster_id":"A", "status":"CANCELED"}
-    ]}))]);
-    restored.settle(&path, &mut joined, "sync", "manual").unwrap();
+    let (mut joined, calls) = client(
+        dir.path(),
+        vec![reply(
+            200,
+            json!({"data":[
+                {"id":"p", "broadcaster_id":"A", "status":"CANCELED"}
+            ]}),
+        )],
+    );
+    restored
+        .settle(&path, &mut joined, "sync", "manual")
+        .unwrap();
     assert!(restored.state.active.is_none());
     assert_eq!(restored.state.last_result, "cancel (Twitch)");
     assert_eq!(calls.lock().unwrap()[0].0, "GET");

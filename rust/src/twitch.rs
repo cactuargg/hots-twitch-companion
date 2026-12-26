@@ -2,9 +2,9 @@
 //! API calls never start monitoring or infer a local outcome from a remote title.
 mod credentials;
 mod predictions;
-mod transport;
 #[cfg(test)]
 mod tests;
+mod transport;
 
 use anyhow::{anyhow, bail, ensure, Result};
 use chrono::Utc;
@@ -130,7 +130,10 @@ impl Twitch {
     }
 
     pub fn auth_code(&self) -> &str {
-        self.pending.as_ref().map(|p| p.device.user_code.as_str()).unwrap_or("")
+        self.pending
+            .as_ref()
+            .map(|p| p.device.user_code.as_str())
+            .unwrap_or("")
     }
 
     pub fn retry_at(&self) -> i64 {
@@ -138,18 +141,25 @@ impl Twitch {
     }
 
     pub fn start_auth(&mut self) -> Result<Value> {
-        ensure!(!self.client_id.is_empty(), "Set the public Twitch Client ID first");
+        ensure!(
+            !self.client_id.is_empty(),
+            "Set the public Twitch Client ID first"
+        );
         if let Some(p) = &self.pending {
             if Instant::now() < p.expires {
                 return Ok(p.public_code());
             }
         }
         self.pending = None;
-        let request = self.transport.client.post(format!("{AUTH}/device"))
+        let request = self
+            .transport
+            .client
+            .post(format!("{AUTH}/device"))
             .form(&[("client_id", self.client_id.as_str()), ("scopes", SCOPE)]);
         let mut device: Device = self.transport.send(request)?.decode()?;
         ensure!(
-            !device.user_code.trim().is_empty() && !device.device_code.is_empty()
+            !device.user_code.trim().is_empty()
+                && !device.device_code.is_empty()
                 && device.expires_in > 0,
             "Twitch did not return a valid device code"
         );
@@ -172,7 +182,10 @@ impl Twitch {
             return Ok(());
         };
         let now = Instant::now();
-        ensure!(now < pending.expires, "Twitch code expired. Request a new code");
+        ensure!(
+            now < pending.expires,
+            "Twitch code expired. Request a new code"
+        );
         if now < pending.next_poll {
             self.pending = Some(pending);
             return Ok(());
@@ -192,7 +205,10 @@ impl Twitch {
         let response = self.validation_request(Some(&token.access_token))?;
         let identity = self.identity(response)?;
         if let Some(id) = required_channel {
-            ensure!(id == identity.user_id, "Reconnect the same Twitch channel first");
+            ensure!(
+                id == identity.user_id,
+                "Reconnect the same Twitch channel first"
+            );
         }
         token.save(&self.path)?;
         self.rotated = None;
@@ -213,7 +229,9 @@ impl Twitch {
     }
 
     fn token(&self) -> Result<&Token> {
-        self.token.as_ref().ok_or_else(|| anyhow!("Connect Twitch first"))
+        self.token
+            .as_ref()
+            .ok_or_else(|| anyhow!("Connect Twitch first"))
     }
 
     fn persist_rotation(&mut self) -> Result<()> {
@@ -244,22 +262,37 @@ impl Twitch {
             Some(value) => value,
             None => &self.token()?.access_token,
         };
-        let request = self.transport.client.get(format!("{AUTH}/validate"))
+        let request = self
+            .transport
+            .client
+            .get(format!("{AUTH}/validate"))
             .header("Authorization", format!("OAuth {access}"));
         self.transport.send(request)
     }
 
     fn identity(&self, response: Reply) -> Result<Identity> {
         let identity: Identity = response.decode()?;
-        ensure!(identity.client_id == self.client_id, "Twitch Client ID mismatch. Reconnect Twitch");
-        ensure!(identity.scopes.iter().any(|s| s == SCOPE), "Missing Twitch Predictions permission");
-        ensure!(!identity.user_id.is_empty() && !identity.login.is_empty(), "Missing Twitch channel");
+        ensure!(
+            identity.client_id == self.client_id,
+            "Twitch Client ID mismatch. Reconnect Twitch"
+        );
+        ensure!(
+            identity.scopes.iter().any(|s| s == SCOPE),
+            "Missing Twitch Predictions permission"
+        );
+        ensure!(
+            !identity.user_id.is_empty() && !identity.login.is_empty(),
+            "Missing Twitch channel"
+        );
         Ok(identity)
     }
 
     pub fn validate(&mut self) -> Result<String> {
         self.login.clear();
-        ensure!(!self.client_id.is_empty(), "Set the public Twitch Client ID first");
+        ensure!(
+            !self.client_id.is_empty(),
+            "Set the public Twitch Client ID first"
+        );
         self.persist_rotation()?;
         let token = self.token()?;
         let expires = token.saved_at.saturating_add(token.expires_in);

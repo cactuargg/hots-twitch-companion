@@ -80,11 +80,23 @@ fn dpapi(input: &[u8], protect: bool) -> Result<Zeroizing<Vec<u8>>> {
     let ok = unsafe {
         if protect {
             CryptProtectData(
-                &src, null(), null(), null_mut(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut dst,
+                &src,
+                null(),
+                null(),
+                null_mut(),
+                null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut dst,
             )
         } else {
             CryptUnprotectData(
-                &src, null_mut(), null(), null_mut(), null(), CRYPTPROTECT_UI_FORBIDDEN, &mut dst,
+                &src,
+                null_mut(),
+                null(),
+                null_mut(),
+                null(),
+                CRYPTPROTECT_UI_FORBIDDEN,
+                &mut dst,
             )
         }
     };

@@ -45,7 +45,10 @@ impl<'a> Reader<'a> {
     }
 
     fn bits(&mut self, mut n: usize) -> Result<u64> {
-        ensure!(n <= 64 && n <= self.raw.len() * 8 - self.pos, "truncated field");
+        ensure!(
+            n <= 64 && n <= self.raw.len() * 8 - self.pos,
+            "truncated field"
+        );
         let mut value = 0;
         while n > 0 {
             let shift = self.pos % 8;
@@ -114,7 +117,10 @@ impl<'a> Reader<'a> {
                 self.optional(6 + 32 + 16 + 16)?;
                 self.skip(3)?;
             }
-            ensure!(attributes.insert(key, values).is_none(), "duplicate attribute");
+            ensure!(
+                attributes.insert(key, values).is_none(),
+                "duplicate attribute"
+            );
             if self.flag()? {
                 self.skip(25)?;
                 for _ in 0..self.bits(5)? {
@@ -131,7 +137,9 @@ impl<'a> Reader<'a> {
         ensure!(count == attributes.len(), "attribute counts differ");
         for _ in 0..count {
             let key = (self.bits(32)?, self.bits(32)?);
-            let values = attributes.remove(&key).context("unknown or repeated attribute")?;
+            let values = attributes
+                .remove(&key)
+                .context("unknown or repeated attribute")?;
             let choice = self.bits(8)?;
             let n = match choice {
                 0 => 1,
@@ -224,7 +232,9 @@ impl<'a> Reader<'a> {
         let mut handles = HashSet::new();
         for _ in 0..n {
             self.skip(32)?;
-            let slot = slots.get_mut(self.bits(5)? as usize).context("invalid client slot")?;
+            let slot = slots
+                .get_mut(self.bits(5)? as usize)
+                .context("invalid client slot")?;
             ensure!(slot.toon_handle.is_empty(), "repeated client slot");
             let region = self.bits(8)?;
             ensure!(self.four_cc()? == *b"Hero", "unsupported toon program");
@@ -305,11 +315,14 @@ impl<'a> Reader<'a> {
 /// Ignore opaque cosmetics after the roster. A successful parse does not
 /// certify any later sections or imply the file has finished being written.
 pub fn parse_lobby(raw: &[u8]) -> Result<BattleLobby> {
-    ensure!((1..=MAX_BYTES).contains(&raw.len()), "invalid BattleLobby size");
+    ensure!(
+        (1..=MAX_BYTES).contains(&raw.len()),
+        "invalid BattleLobby size"
+    );
     let mut reader = Reader { raw, pos: 0 };
-    reader.roster().map_err(|error| {
-        anyhow::anyhow!("BattleLobby at bit {}: {error}", reader.pos)
-    })
+    reader
+        .roster()
+        .map_err(|error| anyhow::anyhow!("BattleLobby at bit {}: {error}", reader.pos))
 }
 
 #[cfg(test)]
@@ -318,7 +331,10 @@ mod tests {
 
     #[test]
     fn wire_order() {
-        let mut r = Reader { raw: b"\x08\x02abHero", pos: 0 };
+        let mut r = Reader {
+            raw: b"\x08\x02abHero",
+            pos: 0,
+        };
         assert_eq!(r.bits(6).unwrap(), 8);
         assert_eq!(r.blob(10, 0).unwrap(), b"ab");
         assert_eq!(r.four_cc().unwrap(), *b"Hero");

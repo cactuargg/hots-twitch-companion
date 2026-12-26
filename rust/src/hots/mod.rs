@@ -10,11 +10,11 @@ mod mpq;
 pub use correlation::{bind, correlate, participant_toons, MatchBinding};
 pub use details::{find_outcome, parse_details, Player, Replay};
 pub use discovery::{
-    capture, find_lobby, inventory, parse_stable, read_stable_archive,
-    replay_roots, replays_after, ReplayFile, Snapshot,
+    capture, find_lobby, inventory, parse_stable, read_stable_archive, replay_roots, replays_after,
+    ReplayFile, Snapshot,
 };
-pub use heroes::{hero_matches, hero_name};
 pub(crate) use heroes::{hero_key, hero_search_names};
+pub use heroes::{hero_matches, hero_name};
 pub use lobby::{parse_lobby, BattleLobby, LobbyPlayer};
 pub use mpq::read_mpq_member;
 

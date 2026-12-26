@@ -9,7 +9,9 @@ const NOW: i64 = RECORDED + 1_200_000;
 const LEAGUE: &str = "StormLeague1_89566";
 
 fn fixture(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("testdata/battlelobby").join(name)
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("testdata/battlelobby")
+        .join(name)
 }
 
 fn observation(name: &str) -> Snapshot {
@@ -30,17 +32,35 @@ fn roster_json_matches_go_fixtures() {
     // SHA-256 of encoding/json.Marshal(lobby.Parse(raw)) in the existing Go
     // implementation. Covers all slots, roles, teams, heroes and ToonHandles.
     for (name, expected) in [
-        ("ARAM1_89754", "0544542f239ff851c2e7351a885540a9e8f9544c61ba66a20a5ec29dfa29cd3e"),
-        ("ARAM2_93640", "32a7b5142a4a66ec7ff2dfcd4bf4fb99d748e75af53bdb84230bc3dacdaab976"),
-        ("Custom1_90670", "b304f88d1d7d47b40eabc13b605d0197469f47ba7549b260228618c8459a919e"),
-        ("IndustrialDistrict1_98348", "578a0aa0c1ab7c7325daad53b06a1ff59bc3ab91c94c235a52278bb9f19b7e15"),
-        (LEAGUE, "6852e3247a2c667885c620e70ad660185aa9d24460d9218c53cdcbb55e152978"),
+        (
+            "ARAM1_89754",
+            "0544542f239ff851c2e7351a885540a9e8f9544c61ba66a20a5ec29dfa29cd3e",
+        ),
+        (
+            "ARAM2_93640",
+            "32a7b5142a4a66ec7ff2dfcd4bf4fb99d748e75af53bdb84230bc3dacdaab976",
+        ),
+        (
+            "Custom1_90670",
+            "b304f88d1d7d47b40eabc13b605d0197469f47ba7549b260228618c8459a919e",
+        ),
+        (
+            "IndustrialDistrict1_98348",
+            "578a0aa0c1ab7c7325daad53b06a1ff59bc3ab91c94c235a52278bb9f19b7e15",
+        ),
+        (
+            LEAGUE,
+            "6852e3247a2c667885c620e70ad660185aa9d24460d9218c53cdcbb55e152978",
+        ),
     ] {
         let snapshot = observation(name);
         let lobby = snapshot.data.unwrap();
         let bytes = serde_json::to_vec(&lobby).unwrap();
         assert_eq!(content_sha(&bytes), expected, "{name}");
-        assert_eq!(serde_json::from_slice::<BattleLobby>(&bytes).unwrap(), lobby);
+        assert_eq!(
+            serde_json::from_slice::<BattleLobby>(&bytes).unwrap(),
+            lobby
+        );
     }
 }
 
@@ -48,15 +68,25 @@ fn roster_json_matches_go_fixtures() {
 fn paired_archive_details_and_localization() {
     let raw = fs::read(fixture(REPLAY)).unwrap();
     let member = read_mpq_member(&raw, "replay.server.battlelobby").unwrap();
-    assert_eq!(member, fs::read(fixture("replay.server.StormLeague1_89566.battlelobby")).unwrap());
+    assert_eq!(
+        member,
+        fs::read(fixture("replay.server.StormLeague1_89566.battlelobby")).unwrap()
+    );
     let replay = parse_replay(&fixture(REPLAY)).unwrap();
     assert_eq!(replay.map, "Hanamura Temple");
     assert_eq!(replay.recorded_at, RECORDED);
     assert_eq!(replay.players.len(), 10);
     assert_eq!(replay.players[4].hero, "Muradin");
-    assert_eq!(content_sha(&serde_json::to_vec(&replay).unwrap()),
-        "349ee59632eeaba0f1a70d12cbe744ecb23feb66330da3a0e084c0c1d0a5c3ec");
-    assert_eq!(find_outcome(&replay, "ignored", &binding().player_toon).unwrap().result, "loss");
+    assert_eq!(
+        content_sha(&serde_json::to_vec(&replay).unwrap()),
+        "349ee59632eeaba0f1a70d12cbe744ecb23feb66330da3a0e084c0c1d0a5c3ec"
+    );
+    assert_eq!(
+        find_outcome(&replay, "ignored", &binding().player_toon)
+            .unwrap()
+            .result,
+        "loss"
+    );
     assert!(find_outcome(&replay, &replay.players[0].name, "missing").is_err());
     assert_eq!(hero_name("Mura", "ru"), "Мурадин");
     assert!(hero_matches("Mura", "Muradin"));
@@ -69,7 +99,8 @@ fn put(folder: &str, name: &str, raw: &[u8], at: i64) {
     let path = PathBuf::from(folder).join(name);
     fs::write(&path, raw).unwrap();
     let file = fs::OpenOptions::new().write(true).open(path).unwrap();
-    file.set_modified(UNIX_EPOCH + Duration::from_millis(at as u64)).unwrap();
+    file.set_modified(UNIX_EPOCH + Duration::from_millis(at as u64))
+        .unwrap();
 }
 
 #[test]
@@ -97,16 +128,34 @@ fn full_inventory_detects_conflicts_and_unreadable_files() {
 fn stale_clock_legacy_identity_and_repeated_lobby_never_pay() {
     let folder = tempfile::tempdir().unwrap();
     let root = folder.path().to_str().unwrap();
-    put(root, REPLAY, &fs::read(fixture(REPLAY)).unwrap(), NOW - 10_000);
-    assert_eq!(correlate(root, None, RECORDED, NOW).unwrap_err().code, "correlation_unavailable");
+    put(
+        root,
+        REPLAY,
+        &fs::read(fixture(REPLAY)).unwrap(),
+        NOW - 10_000,
+    );
+    assert_eq!(
+        correlate(root, None, RECORDED, NOW).unwrap_err().code,
+        "correlation_unavailable"
+    );
     let mut bound = binding();
     bound.lobby.as_mut().unwrap().modified_at = NOW - 30_000;
-    assert_eq!(correlate(root, Some(&bound), NOW - 30_000, NOW).unwrap_err().code, "correlation_incomplete");
+    assert_eq!(
+        correlate(root, Some(&bound), NOW - 30_000, NOW)
+            .unwrap_err()
+            .code,
+        "correlation_incomplete"
+    );
     bound.observe(&observation(LEAGUE), "initial");
     assert!(!bound.ambiguous);
     bound.observe(&observation(LEAGUE), "rewritten");
     let restored = serde_json::from_slice(&serde_json::to_vec(&bound).unwrap()).unwrap();
-    assert_eq!(correlate(root, Some(&restored), NOW - 30_000, NOW).unwrap_err().code, "correlation_ambiguous");
+    assert_eq!(
+        correlate(root, Some(&restored), NOW - 30_000, NOW)
+            .unwrap_err()
+            .code,
+        "correlation_ambiguous"
+    );
 }
 
 #[test]
@@ -119,7 +168,11 @@ fn custom_ai_requires_verified_humans_and_consistent_teams() {
     for slot in &custom.players {
         let won = slot.team == "T1";
         replay.players.push(Player {
-            toon_handle: if slot.slot_type == "Comp" { "0-\0\0\0\0-0-0".into() } else { slot.toon_handle.clone() },
+            toon_handle: if slot.slot_type == "Comp" {
+                "0-\0\0\0\0-0-0".into()
+            } else {
+                slot.toon_handle.clone()
+            },
             result: if won { "win" } else { "loss" }.into(),
             result_code: if won { 1 } else { 2 },
             team: if won { 0 } else { 1 },
@@ -139,7 +192,12 @@ fn custom_ai_requires_verified_humans_and_consistent_teams() {
 fn discovery_distinguishes_history_and_payout_limits() {
     let folder = tempfile::tempdir().unwrap();
     let root = folder.path().to_str().unwrap();
-    put(root, REPLAY, &fs::read(fixture(REPLAY)).unwrap(), NOW - 10_000);
+    put(
+        root,
+        REPLAY,
+        &fs::read(fixture(REPLAY)).unwrap(),
+        NOW - 10_000,
+    );
     let selected = replays_after(root, 0, 12).pop().unwrap();
     assert!(parse_stable(&selected).is_ok());
     put(root, REPLAY, &[0; 128], NOW - 9_000);
@@ -151,7 +209,12 @@ fn discovery_distinguishes_history_and_payout_limits() {
     assert_eq!(inventory(root, 0).unwrap().len(), 129);
     assert_eq!(inventory(root, RECORDED).unwrap().len(), 129);
     assert_eq!(replays_after(root, 0, 12).len(), 12);
-    assert_eq!(correlate(root, Some(&binding()), RECORDED, NOW).unwrap_err().code, "correlation_incomplete");
+    assert_eq!(
+        correlate(root, Some(&binding()), RECORDED, NOW)
+            .unwrap_err()
+            .code,
+        "correlation_incomplete"
+    );
     assert!(inventory(folder.path().join("missing").to_str().unwrap(), 0).is_err());
 }
 
