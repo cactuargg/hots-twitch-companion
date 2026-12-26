@@ -7,10 +7,10 @@ mod heroes;
 mod lobby;
 mod mpq;
 
-pub use correlation::{bind, correlate, participant_toons, Blocked, CorrelatedReplay, MatchBinding};
+pub use correlation::{bind, correlate, participant_toons, MatchBinding};
 pub use details::{find_outcome, parse_details, Player, Replay};
 pub use discovery::{
-    capture, find_lobby, inventory, parse_replay, parse_stable, read_stable_archive,
+    capture, find_lobby, inventory, parse_stable, read_stable_archive,
     replay_roots, replays_after, ReplayFile, Snapshot,
 };
 pub use heroes::{hero_matches, hero_name};
@@ -23,5 +23,7 @@ pub fn content_sha(raw: &[u8]) -> String {
     hex::encode(Sha256::digest(raw))
 }
 
+#[cfg(test)]
+use discovery::parse_replay;
 #[cfg(test)]
 mod tests;

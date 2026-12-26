@@ -26,46 +26,8 @@ test('custom CSS refreshes only the score stylesheet and clears without a page r
  vm.runInContext('draw(value)',context);
  assert.match(node('custom-css').href,/^custom\.css\?rev=/);
  node('custom-css').href='unchanged';vm.runInContext('draw(value)',context);assert.equal(node('custom-css').href,'unchanged');
- context.value.preferences.customCSS='';vm.runInContext('draw(value)',context);assert.equal(node('custom-css').href,undefined);
+ context.value.preferences.customCSS='';vm.runInContext('draw(value)',context);assert.match(node('custom-css').href,/^custom\.css\?rev=/);
  const mask=environment('mask');mask.context.value=context.value;vm.runInContext('draw(value)',mask.context);assert.equal(mask.node('custom-css').href,undefined);
-});
-
-test('mask stays opaque before state is confirmed and falls back to its panel while custom art loads or fails',()=>{
- const {context,node}=environment('mask');
- const panel=node('mask-panel'),img=node('mask-image');
- context.value={maskImageURL:'image?rev=example'};
- vm.runInContext('draw(value)',context);
- assert.equal(node('mask').hidden,false);
- assert.equal(panel.hidden,false);
- assert.equal(img.hidden,true);
- img.naturalWidth=100;
- img.onload();
- assert.equal(img.hidden,false);
- assert.equal(panel.hidden,true);
- img.onerror();
- assert.equal(panel.hidden,false);
- assert.equal(img.hidden,true);
- context.value.maskVisible=false;
- vm.runInContext('draw(value)',context);
- assert.equal(node('mask').hidden,true);
- context.value={maskVisible:true,maskImageURL:''};
- vm.runInContext('draw(value)',context);
- assert.equal(img.src,undefined);
- assert.equal(panel.hidden,false);
-});
-
-test('score never loads a hidden mask image and reloads CSS only when the revision changes',()=>{
- const {context,node}=environment('score');
- context.value={preferences:{enabled:true},wins:1,losses:1,maskImageURL:'large-image',cssRevision:'abc'};
- vm.runInContext('draw(value)',context);
- assert.equal(node('mask-image').src,undefined);
- assert.equal(node('custom-css').href,'custom.css?rev=abc');
- context.value.cssRevision='def';
- vm.runInContext('draw(value)',context);
- assert.equal(node('custom-css').href,'custom.css?rev=def');
- context.value.cssRevision='';
- vm.runInContext('draw(value)',context);
- assert.equal(node('custom-css').href,undefined);
 });
 
 test('score chance is compact, stops with match state and clears on disconnect',async()=>{

@@ -33,41 +33,18 @@ test('failed update checks show retry time and details without hiding a known re
  assert.equal($('updates-error').textContent,'GitHub HTTP 403');assert.equal($('update-notice').hidden,false);assert.equal($('updates-retry').textContent,'updates.retry');
 });
 
-test('an overlay-only draft or pending image blocks restart and explains the disabled action',async()=>{
- const {ctx,$,state}=setup();
- state.hasUnsaved=false;
- state.status.updates.phase='ready';
- vm.runInContext(app.slice(app.indexOf('async function action(name)'),app.indexOf('async function checkReplayRoot(')),ctx);
- ctx.setActionBusy=()=>{};
- let calls=0;
- ctx.confirm=()=>{calls++;return true};
- ctx.api=async()=>{calls++};
- for(const field of ['obsDirty','obsImageLoading']){
-   ctx[field]=true;
-   ctx.renderUpdates(state.status);
-   assert.equal($('updates-install').disabled,true);
-   assert.equal($('updates-install-hint').textContent,'updates.saveFirst');
-   await ctx.action('updates-install');
-   assert.equal(calls,0);
-   ctx[field]=false;
- }
- ctx.renderUpdates(state.status);
- assert.equal($('updates-install').disabled,false);
- assert.equal($('updates-install-hint').hidden,true);
-});
-
 test('updater startup is acknowledged only after the frontend renders successfully',async()=>{
  for(const failRender of [false,true])for(const pending of [false,true]){
   const calls=[];let boot;
   const element={value:'en',addEventListener(){}};
   const context={state:{logs:[]},document:{querySelectorAll:()=>[],querySelector:()=>element},$:()=>element,
-   window:{addEventListener:(name,fn)=>{boot=fn}},initDesktopShell(){},handleTabKeyDown(){},handleWizardKey(){},wizNext(){},wizardSkip(){},setUpdateChecks(){},loadStatus(){},reloadReplays(){},
+   window:{addEventListener:(name,fn)=>{boot=fn}},initDesktopShell(){},handleTabKeyDown(){},wizNext(){},wizardSkip(){},setUpdateChecks(){},loadStatus(){},reloadReplays(){},
    renderPlayerPickers(){},renderPredictionPreviews(){},renderSettingsDraft(){},renderHistory(){},applyI18n(){},setInputs(){},showReplays(){calls.push('replays')},
    render(status){if(status){calls.push('render');if(failRender)throw Error('render failed')}},
    api:async(route)=>{calls.push(route);return {config:{wizardDone:true},status:{updateStartupPending:pending},replays:[]}},
    toast(){},t:x=>x,setInterval:()=>1};
   const ctx=vm.createContext(context);
-  vm.runInContext(app.slice(app.indexOf("async function acknowledgeStartup("),app.indexOf("window.addEventListener('pagehide'")),ctx);
+  vm.runInContext(app.slice(app.indexOf("window.addEventListener('DOMContentLoaded'"),app.indexOf("window.addEventListener('pagehide'")),ctx);
   await boot();assert.equal(calls.includes('updates/startup-ready'),pending&&!failRender);
   if(pending&&!failRender)assert.ok(calls.indexOf('updates/startup-ready')>calls.indexOf('replays'));
  }

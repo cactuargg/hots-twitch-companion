@@ -111,11 +111,6 @@
 .wizard-foot{gap:11px}
 .wiz-nav{min-width:0}
 .wizard-body section{min-width:0}
-.wizard-field-error{margin:6px 0;color:var(--red);font-size:13px}
-.wizard-body input[aria-invalid=true]{border-color:var(--red)}
-.wizard-body h3:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-.wizard-body .wiz-result strong{overflow-wrap:anywhere}
-.wizard-foot .btn{white-space:normal}
 @media(max-width:520px){
  .wizard-head{padding:17px 16px 14px}
  .wizard-body{padding:9px 16px 17px}

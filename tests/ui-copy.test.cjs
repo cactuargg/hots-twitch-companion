@@ -26,12 +26,6 @@ test('manual confirmations use real paragraphs and identify the selected player'
  assert.match(catalog.ru['onboarding.simple.playerHelp'],/одним ником.*ручное/);
  assert.match(catalog.en['onboarding.simple.playerHelp'],/nickname alone.*manual/);
 });
-test('win and loss confirmations explain the refund when an outcome has no points',()=>{
- for(const outcome of ['win','loss']){
-  assert.match(catalog.en['manual.confirm.'+outcome],/zero points.*refund/);
-  assert.match(catalog.ru['manual.confirm.'+outcome],/ноль баллов.*вернёт все ставки/);
- }
-});
 test('paused monitoring with a saved Prediction explains recovery instead of showing a betting countdown',()=>{
  const source=fs.readFileSync(path.join(dir,'assets/app.js'),'utf8');
  const context=vm.createContext({t:key=>key});

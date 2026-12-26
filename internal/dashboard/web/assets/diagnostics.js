@@ -24,24 +24,15 @@ function createLogRow(entry){
   if(help)content.append(line(help,'log-help'));
   row.append(time,ico,content);return row;
 }
-function openEventLog(){
-  const details=$('diagnostics-details');
-  go(details.closest('.view').id.slice('view-'.length));
-  details.open=true;
-  details.querySelector('summary').focus();
-}
 function showLogs(logs){
   state.logs=Array.isArray(logs)?logs:[];
-  if(!$('diagnostics-details').open)return;
-  const level=$('log-filter').value,query=$('log-search').value;
-  const key=JSON.stringify([lang,level,query,state.logs]);
-  if(state.renderedLogKey===key)return;
   const full=$('full-log'),scroll=full.scrollTop;
-  const events=selectEvents(state.logs,level,query);
+  // The overview no longer duplicates the event log. Full diagnostics live in History.
+
+  const events=selectEvents(state.logs,$('log-filter').value,$('log-search').value);
   $('log-summary').textContent=t('logs.count',{shown:events.length,total:state.logs.length});
   full.replaceChildren();
   if(!events.length)full.append(line(state.logs.length?t('logs.filtered.empty'):t('logs.empty.full'),'empty-mini'));
   else for(const entry of events)full.append(createLogRow(entry));
-  state.renderedLogKey=key;
   full.scrollTop=scroll;
 }

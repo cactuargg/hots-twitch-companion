@@ -31,20 +31,22 @@ try {
         ''
     }
     Set-Content -LiteralPath "$out/RUST-NOTICES.txt" -Value $notices -Encoding utf8
-    $sums = foreach ($edition in @('Browser', 'Desktop')) {
-        $features = if ($edition -eq 'Desktop') { @('--features', 'desktop') } else { @() }
-        cargo build --locked --release @features | Out-Host
-        if ($LASTEXITCODE) { throw "Cannot build $edition" }
-        $name = "HotS-Twitch-Companion-Rust-$edition-x64"
-        $exe = "$out/$name.exe"
-        Copy-Item -LiteralPath target/release/companion.exe -Destination $exe -Force
-        & "$PSScriptRoot/smoke.ps1" -Executable $exe | Out-Host
-        $archive = "$out/$name.zip"
-        Compress-Archive -LiteralPath $exe, 'LICENSE', 'THIRD_PARTY_NOTICES.txt', "$out/RUST-NOTICES.txt", 'rust/README.ru.md', 'Cargo.lock' -DestinationPath $archive -Force
-        foreach ($item in @($exe, $archive)) {
-            $hash = (Get-FileHash -LiteralPath $item -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $(Split-Path -Leaf $item)"
-        }
+    $tree = cargo tree --locked --target x86_64-pc-windows-msvc -e normal --prefix none
+    if ($LASTEXITCODE) { throw 'Cannot inspect native dependencies' }
+    if ($tree -match '^(wry|webview2-com|tauri|axum|webkit2gtk|cef|electron) v') {
+        throw 'Unexpected web UI runtime in native build'
+    }
+    cargo build --locked --release
+    if ($LASTEXITCODE) { throw 'Cannot build native client' }
+    $name = "HotS-Twitch-Companion-Native-x64"
+    $exe = "$out/$name.exe"
+    Copy-Item -LiteralPath target/release/companion.exe -Destination $exe -Force
+    & "$PSScriptRoot/smoke.ps1" -Executable $exe
+    $archive = "$out/$name.zip"
+    Compress-Archive -LiteralPath $exe, 'LICENSE', 'THIRD_PARTY_NOTICES.txt', "$out/RUST-NOTICES.txt", 'rust/README.ru.md', 'Cargo.lock' -DestinationPath $archive -Force
+    $sums = foreach ($item in @($exe, $archive)) {
+        $hash = (Get-FileHash -LiteralPath $item -Algorithm SHA256).Hash.ToLowerInvariant()
+        "$hash  $(Split-Path -Leaf $item)"
     }
     Set-Content -LiteralPath "$out/SHA256SUMS.txt" -Value $sums -Encoding ascii
 } finally {

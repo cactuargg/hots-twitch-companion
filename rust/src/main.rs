@@ -2,8 +2,9 @@
 #![recursion_limit = "256"]
 
 mod config;
-#[cfg(all(windows,feature="desktop"))]
-mod desktop;
+mod native;
+mod obs;
+mod obs_frames;
 mod engine;
 mod history;
 mod hots;
@@ -12,7 +13,6 @@ mod migration;
 mod prediction;
 mod stats;
 mod twitch;
-mod web;
 
 use anyhow::{anyhow, bail, ensure, Context, Result};
 use config::Config;
@@ -22,7 +22,7 @@ use serde::{de::DeserializeOwned, Serialize};
 use serde_json::{json, Value};
 use std::{
     collections::HashMap, fs::{self, File, OpenOptions}, io::Write,
-    path::{Path,PathBuf}, sync::{Arc, Mutex, RwLock, atomic::{AtomicBool,AtomicI64,AtomicU64,Ordering::SeqCst}},
+    path::{Path,PathBuf}, sync::{Arc, Mutex, RwLock, atomic::{AtomicBool,AtomicU64,Ordering::SeqCst}},
     thread, time::Duration,
 };
 
@@ -70,8 +70,6 @@ fn apply_reset(dir:&Path) -> Result<()> {
         let path=dir.join(file);
         if path.try_exists()? { fs::remove_file(path)?; }
     }
-    let browser=dir.join("webview2");
-    if browser.try_exists()? { fs::remove_dir_all(browser)?; }
     fs::remove_file(marker)?;
     Ok(())
 }
@@ -86,10 +84,8 @@ struct App {
     recent:Mutex<Recent>,
     writes:Mutex<()>,
     quit:AtomicBool,
-    hide:AtomicBool,
     stop:AtomicBool,
     stop_generation:AtomicU64,
-    last_activity:AtomicI64,
     smoke:bool,
     _profile:File,
     _legacy:Option<File>,
@@ -104,9 +100,9 @@ impl App {
         Ok(Arc::new(Self {
             dir, snapshot:RwLock::new((engine.cfg.clone(),engine.status())),engine:Mutex::new(engine),
             history:Mutex::new(history),recent:Mutex::new(Recent::default()),writes:Mutex::new(()),
-            quit:AtomicBool::new(false),hide:AtomicBool::new(false),stop:AtomicBool::new(false),
+            quit:AtomicBool::new(false),stop:AtomicBool::new(false),
             stop_generation:AtomicU64::new(0),
-            last_activity:AtomicI64::new(now()),smoke,_profile:lock,_legacy:legacy,
+            smoke,_profile:lock,_legacy:legacy,
         }))
     }
 
@@ -119,8 +115,6 @@ impl App {
                 || h.journal.preferences.lobby_widget_enabled).unwrap_or(true)
     }
 
-    #[cfg(all(windows,feature="desktop"))]
-    fn russian(&self) -> bool { self.config().lang=="ru" }
 
     fn close(&self) {
         self.stop.store(true,SeqCst);
@@ -206,7 +200,6 @@ impl App {
         match route {
             "updates/startup-ready" => Ok(ok),
             "quit" => {self.close(); Ok(ok)}
-            "window/hide" if cfg!(all(windows,feature="desktop")) => {self.hide.store(true,SeqCst); Ok(ok)}
             "replay/check" => history::inspect(&self.config()),
             "replayroot/check" => history::roots(body),
             _ if route.starts_with("sessions/") => {
@@ -244,6 +237,7 @@ impl App {
 
 fn run() -> Result<()> {
     let args:Vec<_>=std::env::args_os().skip(1).collect();
+    if args.len()==1 && args[0]=="--obs-guard" {return obs::guard();}
     let smoke=args.len()==2 && args[0]=="--smoke";
     let import=args.len()==1 && args[0]=="--import-go";
     ensure!(smoke || import || args.is_empty(),"Usage: companion.exe [--import-go | --smoke EMPTY_DIRECTORY]");
@@ -263,41 +257,22 @@ fn run() -> Result<()> {
         (preview,Some(old_lock))
     };
     let app=App::open(dir,legacy,smoke)?;
-    let runtime=tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-    let url=runtime.block_on(web::start(app.clone()))?;
+    if smoke {return native::smoke(&app);}
     let workers=app.background();
-    if smoke {
-        save_bytes(&app.dir.join("ready.txt"),url.as_bytes())?;
-    } else {
-        #[cfg(all(windows,feature="desktop"))]
-        {
-            let result=desktop::run(url,app.clone());
-            app.close();
-            result?;
-        }
-        #[cfg(not(all(windows,feature="desktop")))]
-        open::that(&url).context("Cannot open the local dashboard")?;
-    }
-    while !app.quit.load(SeqCst) {
-        thread::sleep(Duration::from_millis(250));
-        if (smoke && now()-app.last_activity.load(SeqCst)>90_000)
-            || (!smoke && now()-app.last_activity.load(SeqCst)>240_000 && !app.busy()) {
-            app.close();
-        }
-    }
-    for worker in workers {
+    let output=obs::spawn(app.clone());
+    let result=native::run(app.clone());
+    app.close();
+    for worker in workers.into_iter().chain([output]) {
         worker.join().map_err(|_|anyhow!("A background worker stopped unexpectedly"))?;
     }
-    thread::sleep(Duration::from_millis(150));
-    runtime.shutdown_timeout(Duration::from_secs(3));
-    Ok(())
+    result
 }
 
 fn main() {
     if let Err(e)=run() {
         eprintln!("{e:#}");
         #[cfg(windows)]
-        if !std::env::args_os().any(|a|a=="--smoke") {
+        if !std::env::args_os().any(|a|a=="--smoke" || a=="--obs-guard") {
             use windows_sys::Win32::UI::WindowsAndMessaging::{MessageBoxW,MB_ICONERROR};
             let text:Vec<_>=format!("{e:#}\0").encode_utf16().collect();
             let title:Vec<_>="HotS Twitch Companion\0".encode_utf16().collect();

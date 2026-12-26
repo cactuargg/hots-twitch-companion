@@ -20,8 +20,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visi
   outline:2px solid var(--accent);outline-offset:3px
 }
 .defs{position:absolute;width:0;height:0}
-.startup-status{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:32px 0;color:var(--muted-strong)}
-.startup-status p{margin:0}
 .shell{max-width:1000px;width:100%;min-width:0;margin:0 auto;padding:0 28px 22px}
 .topbar{height:72px;display:flex;align-items:center;justify-content:space-between;gap:18px;border-bottom:1px solid var(--border)}
 .brand{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:700;letter-spacing:-.45px;white-space:nowrap}

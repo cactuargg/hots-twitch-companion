@@ -7,8 +7,7 @@ name: Rust Windows preview
       - Cargo.toml
       - Cargo.lock
       - rust/**
-      - internal/dashboard/web/**
-      - tests/**
+      - assets/app.ico
       - testdata/**
       - .github/workflows/rust-windows.yml
   pull_request:
@@ -29,36 +28,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-      # One browser contract test starts a Go status fixture.
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: false
       - name: Prepare Rust
         run: |
           rustup default stable
           rustc --version
           cargo --version
-          if (!(Test-Path Cargo.lock)) { cargo generate-lockfile }
-      - name: Check both editions and build Windows packages
+          if (!(Test-Path Cargo.lock)) {
+            cargo generate-lockfile
+            if ($LASTEXITCODE) { throw 'Cannot resolve Cargo dependencies' }
+            Write-Output "BEGIN GENERATED LOCKFILE"
+            Get-Content Cargo.lock
+            Write-Output "END GENERATED LOCKFILE"
+          }
+      - name: Check native UI and build Windows package
         env:
           TWITCH_CLIENT_ID: ${{ vars.TWITCH_CLIENT_ID }}
           CARGO_TERM_COLOR: never
         run: ./rust/build.ps1
-      - name: Check embedded dashboard
-        run: |
-          go build -o "$env:RUNNER_TEMP/statusfixture.exe" ./internal/dashboard/testdata/statusfixture
-          if ($LASTEXITCODE) { throw 'Dashboard status fixture failed to build' }
-          node --test
       - uses: actions/upload-artifact@v7
         if: success()
         with:
-          name: HotS-Twitch-Companion-Rust-Windows-x64
+          name: HotS-Twitch-Companion-Native-Windows-x64
           path: |
-            dist/rust/*.zip
+            dist/rust/HotS-Twitch-Companion-Native-x64.zip
             dist/rust/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14

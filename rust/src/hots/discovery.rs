@@ -220,6 +220,7 @@ pub fn read_stable_archive(file: &ReplayFile) -> Result<Vec<u8>> {
     Ok(read_version(&file.path, Some(file), 32, MAX_REPLAY)?.0)
 }
 
+#[cfg(test)]
 pub fn parse_replay(path: &Path) -> Result<Replay> {
     let (raw, _) = read_version(path, None, 32, MAX_REPLAY)?;
     parse_details(&read_mpq_member(&raw, "replay.details")?)

@@ -15,11 +15,7 @@ import (
 type stateStore struct{}
 
 func (stateStore) Load() (prediction.State, error) {
-	return prediction.State{
-		Active:           &prediction.Prediction{ID: "fixture", StartedAt: time.Now().Add(-30 * time.Second).UnixMilli(), WindowSeconds: 120},
-		LastResult:       "cancel (manual)",
-		LastSettlementAt: 1700000000000,
-	}, nil
+	return prediction.State{Active: &prediction.Prediction{ID: "fixture", StartedAt: time.Now().Add(-30 * time.Second).UnixMilli(), WindowSeconds: 120}}, nil
 }
 func (stateStore) Save(prediction.State) error { panic("read-only contract fixture") }
 func main() {

@@ -1,6 +1,6 @@
 [package]
 name = "hots-twitch-companion"
-version = "0.15.0-alpha.1"
+version = "0.15.0-alpha.2"
 edition = "2021"
 license = "MIT"
 publish = false
@@ -9,20 +9,18 @@ publish = false
 name = "companion"
 path = "rust/src/main.rs"
 
-[features]
-default = []
-desktop = ["dep:wry", "dep:tao", "dep:tray-icon", "dep:ico"]
-
 [dependencies]
+eframe = { version = "=0.31.1", default-features = false, features = ["default_fonts", "glow", "x11"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "ico"] }
+imageproc = { version = "0.25", default-features = false }
+ab_glyph = "0.2"
 anyhow = "1"
-axum = "0.8"
 base64 = "0.22"
 bzip2 = "0.6"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "6"
 flate2 = "1"
 hex = "0.4"
-include_dir = "0.7"
 open = "5"
 rand = "0.8"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "native-tls", "json"] }
@@ -32,17 +30,13 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.10"
 tempfile = "3"
-tokio = { version = "1", features = ["rt-multi-thread", "net", "time"] }
 url = "2"
 walkdir = "2"
 zeroize = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_UI_WindowsAndMessaging"] }
-wry = { version = "0.53.5", optional = true }
-tao = { version = "0.34", optional = true }
-tray-icon = { version = "0.21", optional = true }
-ico = { version = "0.4", optional = true }
+tray-icon = "0.21"
 
 [profile.release]
 strip = true

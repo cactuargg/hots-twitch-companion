@@ -7,8 +7,6 @@
 .player-discovery strong{font-weight:650;font-size:13px;color:var(--ink)}
 .player-discovery-intro small{font-size:12px;line-height:1.6;color:var(--muted)}
 .player-picker{margin-top:11px}
-.player-discovery .picker-replay-select{display:block;margin:8px 0 12px;font-size:12px;color:var(--muted-strong)}
-.player-discovery .picker-replay-select select{display:block;width:100%;min-width:0;margin-top:6px}
 .picker-caption{font-size:11px;color:var(--muted);margin-bottom:8px}
 .picker-empty{font-size:12px;line-height:1.6;color:var(--muted)}
 .player-picker-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));

@@ -13,8 +13,8 @@ function harness(status,allow=true){
  const calls=[],confirmations=[],toasts=[];
  let refreshes=0;
  const ctx={
-   state:{status},lang:'en',
-   t:(key,vars)=>key==='manual.started'?'Opened '+vars.time:key,
+   state:{status},
+   t:key=>key,
    confirm:question=>{confirmations.push(question);return allow},
    api:async(route,method,payload)=>{calls.push({route,method,payload});return {ok:true}},
    toast:msg=>toasts.push(msg),
@@ -46,7 +46,6 @@ test('Live Win/Loss/Cancel require positive confirmation before network action',
   const approved=harness(status,true);
   assert.equal(await approved.ctx.manualPrediction(action),true);
   assert.equal(approved.confirmations.length,1);
-  assert.match(approved.confirmations[0],/^Opened .+\n\nmanual\.confirm\./);
   assert.equal(approved.calls.length,1);
   assert.equal(approved.calls[0].route,'prediction/manual');
   assert.equal(approved.calls[0].method,'POST');
@@ -56,14 +55,6 @@ test('Live Win/Loss/Cancel require positive confirmation before network action',
   assert.equal(approved.refreshes,1);
   assert.deepEqual(approved.toasts,['manual.success.updated']);
  }
-});
-
-test('a failed write refreshes the durable pending outcome before enabling controls',async()=>{
- const h=harness({active:true,activePredictionId:'p1',activePredictionStartedAt:1234});
- h.ctx.api=async()=>{throw Error('Twitch unavailable')};
- await assert.rejects(()=>h.ctx.manualPrediction('loss'),/Twitch unavailable/);
- assert.equal(h.refreshes,1);
- assert.deepEqual(h.toasts,[]);
 });
 test('Simulation never asks about channel points, but still sends exact active identity',async()=>{
  const h=harness({active:true,activeDryRun:true,activePredictionId:'SIMULATION',activePredictionStartedAt:25});

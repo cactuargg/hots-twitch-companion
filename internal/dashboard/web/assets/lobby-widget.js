@@ -5,7 +5,7 @@ const text={
  ru:{title:'Статистика лобби',waiting:'Ожидание текущего лобби…',unavailable:'Статистика временно недоступна',offline:'Нет связи с Companion',heroUnknown:'Герой не подтверждён',streamer:'Стример',player:'Знакомый игрок',onHero:'На этом герое',overall:'Все герои · этот режим',games:n=>n+' игр',familiar:n=>'Знакомые участники · '+n,empty:'Других знакомых игроков в этом лобби пока нет.',small:'Мало данных: меньше 20 игр.',pending:'Герой ещё не подтверждён. Показана общая статистика игрока в этом режиме.',nodata:'На этом герое пока нет наблюдений.',footer:'Локальные реплеи · оценка не откалибрована',meeting:n=>'Встреч со стримером: '+n,hero:'На герое',total:'Всего',modes:{50091:'Storm League',50001:'Быстрая игра',50051:'Без рейтинга',50101:'ARAM',0:'Режим не определён'}},
  en:{title:'Lobby statistics',waiting:'Waiting for a current lobby…',unavailable:'Statistics temporarily unavailable',offline:'Companion disconnected',heroUnknown:'Hero not confirmed',streamer:'Streamer',player:'Known player',onHero:'On this hero',overall:'All heroes · this mode',games:n=>n+' games',familiar:n=>'Known participants · '+n,empty:'No other known players in this lobby yet.',small:'Small sample: fewer than 20 games.',pending:'Hero not confirmed yet. Showing the player’s overall results in this mode.',nodata:'No observations on this hero yet.',footer:'Local replays · uncalibrated estimate',meeting:n=>'Matches with streamer: '+n,hero:'On hero',total:'Overall',modes:{50091:'Storm League',50001:'Quick Match',50051:'Unranked Draft',50101:'ARAM',0:'Mode unknown'}}
 };
-let request,lastPayload=null,lastEnabled=null,language='en',disconnected=false;
+let inFlight=false,lastEnabled=null,language='en';
 const el=id=>document.getElementById(id),rate=c=>c&&c.games>0&&Number.isFinite(c.winRate)?c.winRate.toFixed(1)+'%':'—';
 function clearLive(){el('widget-live').hidden=true;el('widget-familiar').replaceChildren();for(const id of ['widget-hero','widget-name','widget-rate','widget-games','widget-note','widget-mode','widget-estimate'])el(id).textContent=''}
 function drawLobby(s){
@@ -30,67 +30,9 @@ function drawLobby(s){
  }
 }
 async function pollLobby(){
- if(request)return;
- const controller=new AbortController();
- request=controller;
- const timeout=setTimeout(()=>controller.abort(),4000);
- try{
-  const url=preview?'../api/lobby-widget':'lobby-state';
-  const r=await fetch(url,{cache:'no-store',headers:preview?{'X-Companion':'1'}:{},signal:controller.signal});
-  if(!r.ok)throw Error();
-  const payload=await r.text();
-  if(request!==controller||payload===lastPayload)return;
-  drawLobby(JSON.parse(payload));
-  lastPayload=payload;
-  disconnected=false;
- }catch{
-  if(request!==controller||disconnected)return;
-  lastPayload=null;disconnected=true;
-  clearLive();
-  el('lobby-widget').hidden=lastEnabled===false&&!preview;
-  el('widget-title').textContent=text[language].title;
-  el('widget-status').hidden=false;
-  el('widget-status').textContent=text[language].offline;
- }finally{
-  clearTimeout(timeout);
-  if(request===controller)request=null;
- }
+ if(inFlight)return;inFlight=true;
+ try{const url=preview?'../api/lobby-widget':'lobby-state';const r=await fetch(url,{cache:'no-store',headers:preview?{'X-Companion':'1'}:{},signal:AbortSignal.timeout(4000)});if(!r.ok)throw Error();drawLobby(await r.json())}
+ catch(e){clearLive();el('lobby-widget').hidden=lastEnabled===false&&!preview;el('widget-title').textContent=text[language].title;el('widget-status').hidden=false;el('widget-status').textContent=text[language].offline}
+ finally{inFlight=false}
 }
-
-function startLobbyPolling(){
- let timer,visible=true;
- function sync(){
-  if(!preview||(visible&&!document.hidden)){
-   if(timer===undefined){pollLobby();timer=setInterval(pollLobby,1500)}
-  }else if(timer!==undefined){
-   clearInterval(timer);timer=undefined;
-   request?.abort();request=null;
-   lastPayload=null;disconnected=false;
-   clearLive();
-   el('widget-status').hidden=false;
-   el('widget-status').textContent=text[language].waiting;
-  }
- }
- if(preview){
-  document.addEventListener('visibilitychange',sync);
-  const frame=window.frameElement;
-  // Fit the dashboard preview without resizing a real OBS Browser Source.
-  if(frame?.id==='current-match-frame'&&window.ResizeObserver){
-   const card=el('lobby-widget');
-   new ResizeObserver(()=>{
-    if(!visible||document.hidden||!card.offsetHeight)return;
-    frame.style.height=card.offsetHeight+'px';
-   }).observe(card);
-  }
-  if(frame&&window.parent.IntersectionObserver){
-   visible=false;
-   const observer=new window.parent.IntersectionObserver(entries=>{
-    visible=entries[entries.length-1].isIntersecting;
-    sync();
-   });
-   observer.observe(frame);
-  }
- }
- sync();
-}
-startLobbyPolling();
+pollLobby();setInterval(pollLobby,1500);

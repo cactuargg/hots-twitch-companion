@@ -23,7 +23,6 @@ function makeHelpers(values = {}) {
     elements.set(id, { value, textContent: '' });
   }
   const context = {
-    state: {},
     $: id => {
       if (!elements.has(id)) elements.set(id, { value: '', textContent: '' });
       return elements.get(id);
@@ -40,27 +39,24 @@ function makeHelpers(values = {}) {
     }
   };
   vm.createContext(context);
-  const functions = section('function replayPlayerRosters(', 'function renderPlayerPickers(') +
+  const functions = section('function latestReplayPlayers(', 'function renderPlayerPickers(') +
     '\n' + section('function renderPredictionPreviews(', 'async function copyTwitchCode(');
   vm.runInContext(functions, context);
   return { context, elements };
 }
 
-test('player selector offers readable human rosters in order and deduplicates accounts', () => {
+test('player selector uses latest readable replay and deduplicates identities', () => {
   const { context } = makeHelpers();
-  const rosters = context.replayPlayerRosters([
+  const selected = context.latestReplayPlayers([
     { error: 'corrupt', players: [{ name: 'Ignore', toonHandle: 'a' }] },
-    { map:'Computer match', players:[null,{name:'AI',toonHandle:'0--0-0'}] },
     { map: 'Garden of Terror', players: [
       { name: 'Me', toonHandle: '2-Hero-1-11' },
       { name: 'Me', toonHandle: '2-Hero-1-11' },
       { name: 'Other', toonHandle: '2-Hero-1-22' },
       { name: '  ' },
     ]},
-    { map: 'Old Map', players: [{ name: 'Older', toonHandle: '' }] }
+    { map: 'Old Map', players: [{ name: 'Older', toonHandle: 'other' }] }
   ]);
-  const selected=rosters[0];
-  assert.deepEqual(Array.from(rosters,p=>p.map),['Garden of Terror','Old Map']);
   assert.equal(selected.map, 'Garden of Terror');
   assert.deepEqual(Array.from(selected.players, p => p.name), ['Me', 'Other']);
   assert.equal(selected.players[0].toonHandle, '2-Hero-1-11');
@@ -68,29 +64,8 @@ test('player selector offers readable human rosters in order and deduplicates ac
 
 test('empty or invalid replays keep manual name entry available', () => {
   const { context } = makeHelpers();
-  assert.equal(context.replayPlayerRosters([]).length, 0);
-  assert.equal(context.replayPlayerRosters([{ players: [] }]).length, 0);
-});
-
-test('replay selector follows the latest by default and preserves an explicit choice when a new match arrives',()=>{
-  const {context}=makeHelpers();
-  context.lang='en';
-  context.Option=class {constructor(label,value){this.label=label;this.value=value;}};
-  const select={value:'',dataset:{},parentElement:{},options:[],
-    replaceChildren(){this.options=[];},append(item){this.options.push(item)}};
-  const rosters=['latest','earlier'].map(key=>({key,map:key,modified:'',file:key}));
-  assert.equal(context.pickerReplay(select,rosters).key,'latest');
-  assert.equal(select.parentElement.hidden,false);
-  const options=select.options;
-  select.value='earlier';
-  assert.equal(context.pickerReplay(select,rosters).key,'earlier');
-  assert.equal(select.options,options,'an unchanged roster list preserves native focus');
-  const more=[{key:'new',map:'new',file:'new',modified:''},...rosters];
-  assert.equal(context.pickerReplay(select,more).key,'earlier');
-  select.value='';
-  assert.equal(context.pickerReplay(select,more).key,'new');
-  assert.equal(context.pickerReplay(select,rosters.slice(0,1)).key,'latest');
-  assert.equal(select.parentElement.hidden,true);
+  assert.equal(context.latestReplayPlayers([]).players.length, 0);
+  assert.equal(context.latestReplayPlayers([{ players: [] }]).players.length, 0);
 });
 
 test('Prediction preview uses localized defaults without any Twitch request', () => {
@@ -113,11 +88,6 @@ test('Prediction preview uses localized defaults without any Twitch request', ()
   assert.equal(elements.get('wz-preview-win').textContent, 'Blue');
   assert.equal(elements.get('wz-preview-loss').textContent, 'Red');
   assert.equal(elements.get('preview-duration').textContent, 'Betting window: 15 min');
-  context.state.config={predictionTitle:'Saved title',predictionWindowMin:3};
-  context.renderPredictionPreviews();
-  assert.equal(elements.get('preview-title').textContent,'My custom prediction');
-  assert.equal(elements.get('wz-preview-title').textContent,'Saved title');
-  assert.equal(elements.get('wz-preview-duration').textContent,'Betting window: 3 min');
 });
 
 test('both screens contain picker, preview, and OAuth copy controls', () => {

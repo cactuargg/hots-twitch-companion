@@ -144,7 +144,6 @@ pub struct History {
     path:PathBuf,
     pub journal:Journal,
     pub stats:Stats,
-    pub obs:String,
     pub problem:String,
     phase:&'static str,
     player:String,
@@ -163,7 +162,7 @@ impl History {
         let path=dir.join("sessions.json");
         let journal=Journal::open(&path)?;
         Ok(Self {
-            path,journal,stats:Stats::open(dir)?,obs:String::new(),problem:String::new(),
+            path,journal,stats:Stats::open(dir)?,problem:String::new(),
             phase:"unknown",player:String::new(),checked:0,scan_error:String::new(),
             observed:None,import:Import::default(),scanned:HashMap::new(),
             mask_checks: MaskChecks::default(),
@@ -398,11 +397,6 @@ impl History {
             data["sessions"]=json!(j.sessions);
             data["matches"]=json!(j.matches);
         }
-        if !self.obs.is_empty() {
-            for source in ["score","lobby","mask"] {
-                data[format!("{source}URL")]=json!(format!("{}/{source}",self.obs));
-            }
-        }
         data
     }
 
@@ -412,8 +406,6 @@ impl History {
         let mut result=json!({});
         if source!="score" {
             result["maskVisible"]=json!(self.visible(cfg));
-            let image=&j.preferences.mask_image;
-            if !image.is_empty() { result["maskImageURL"]=json!(format!("image?rev={}",j.revision)); }
         }
         if source!="mask" {
             let (wins,losses)=j.score(&cfg.player());
@@ -421,7 +413,6 @@ impl History {
             result["losses"]=json!(losses);
             result["preferences"]=j.public_prefs();
             result["chance"]=json!(self.chance(cfg));
-            result["cssRevision"]=json!(if j.preferences.css.is_empty() {String::new()} else {hots::content_sha(j.preferences.css.as_bytes())});
         }
         result
     }

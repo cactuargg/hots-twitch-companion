@@ -47,6 +47,7 @@ impl MatchBinding {
 pub struct CorrelatedReplay {
     pub path: PathBuf,
     pub player: Player,
+    #[cfg(test)]
     pub replay: Replay,
 }
 
@@ -163,7 +164,7 @@ fn candidate(
         "game clock outside observation window"
     );
     let player = correlated_outcome(&replay, &lobby, toon)?;
-    let found = CorrelatedReplay { path: file.path.clone(), player, replay };
+    let found = CorrelatedReplay { path: file.path.clone(), player, #[cfg(test)] replay };
     Ok(Some((content_sha(&raw), found)))
 }
 

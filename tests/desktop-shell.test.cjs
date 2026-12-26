@@ -39,19 +39,3 @@ test('browser keeps native controls hidden, failed tray request reports error',a
  await titlebar.click({target:{closest:()=>({dataset:{window:'tray'}})}});
  assert.deepEqual(calls,[['Tray unavailable',true]]);
 });
-test('native close can be cancelled for unsaved settings and hiding in the tray retains them',async()=>{
- const {ctx,titlebar,calls}=shellHarness();
- const prompts=[];
- ctx.hasSettingsDraft=()=>true;
- ctx.t=k=>k;
- ctx.confirm=k=>{prompts.push(k);return false};
- const click=name=>titlebar.click({target:{closest:()=>({dataset:{window:name}})}});
- await click('close');
- assert.deepEqual(prompts,['confirm.discardSettings']);
- assert.deepEqual(calls,[]);
- await click('tray');
- assert.deepEqual(calls,[['window/hide','POST']]);
- ctx.confirm=()=>true;
- await click('close');
- assert.equal(calls[1],'quit');
-});

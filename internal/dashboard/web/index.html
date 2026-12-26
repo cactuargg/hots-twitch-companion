@@ -39,16 +39,12 @@
         <button type="button" class="window-close" data-window="close" data-i18n-aria-label="shell.close" data-i18n-title="shell.close" aria-label="Закрыть" title="Закрыть"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
       </div>
     </header>
-    <section class="startup-status" id="startup-status">
-      <p id="startup-message" role="status" data-i18n="startup.loading">Загружаем профиль…</p>
-      <button type="button" class="btn btn-outline" id="startup-retry" data-i18n="startup.retry" hidden>Повторить</button>
-    </section>
-    <nav class="tabbar" id="nav" role="tablist" aria-label="Application sections" data-i18n-aria-label="nav.sections" hidden>
+    <nav class="tabbar" id="nav" role="tablist" aria-label="Application sections" data-i18n-aria-label="nav.sections">
       <button class="tab active" id="tab-dashboard" data-view="dashboard" role="tab" aria-controls="view-dashboard" aria-selected="true" tabindex="0"><span data-i18n="minimal.home">Главная</span></button>
       <button class="tab" id="tab-replays" data-view="replays" role="tab" aria-controls="view-replays" aria-selected="false" tabindex="-1"><span data-i18n="minimal.history">История</span></button>
       <button class="tab" id="tab-settings" data-view="settings" role="tab" aria-controls="view-settings" aria-selected="false" tabindex="-1"><span data-i18n="nav.settings">Настройки</span></button>
     </nav>
-    <main class="main" id="app-main" hidden>
+    <main class="main">
       <section class="view active" id="view-dashboard" role="tabpanel" aria-labelledby="tab-dashboard">
         <div class="view-heading"><h1 data-i18n="minimal.home">Главная</h1><p data-i18n="minimal.home.sub">Автоматические прогнозы Twitch для Heroes of the Storm</p></div>
         <section class="content-panel update-notice" id="update-notice" hidden role="status">
@@ -64,8 +60,6 @@
             <span class="mode-indicator" id="overview-safety"><span class="mode-dot" aria-hidden="true"></span><strong id="automation-mode">…</strong><span id="automation-mode-detail">…</span></span>
           </div>
           <p class="overview-alert" id="overview-alert" hidden role="alert"></p>
-          <p id="overview-last-settlement" class="last-settlement" role="status" aria-atomic="true" hidden></p>
-          <button type="button" class="text-action" id="overview-open-log" data-open-log data-i18n="overview.openLog" hidden>Открыть журнал событий</button>
           <button type="button" class="btn btn-outline" id="reconcile-creation" data-action="reconcile-creation" data-i18n="minimal.creationReconcile" hidden>Проверить Twitch и снять блокировку</button>
         </section>
         <h2 class="section-heading" data-i18n="minimal.summary">Краткое состояние</h2>
@@ -76,30 +70,19 @@
         </div>
         <section class="prediction-manual" id="prediction-manual" hidden aria-labelledby="prediction-manual-title">
           <div class="prediction-manual-head">
-            <div class="prediction-manual-heading">
-              <h2 id="prediction-manual-title" data-i18n="manual.title">Текущий прогноз</h2>
-              <span id="prediction-phase" class="prediction-phase" role="status"></span>
-            </div>
-            <p id="prediction-started"></p>
-            <p id="prediction-manual-description"></p>
+            <h2 id="prediction-manual-title" data-i18n="manual.title">Ручное завершение прогноза</h2>
+            <p id="prediction-manual-description" data-i18n="manual.description">Если результат не определился автоматически, выбери исход или отмени прогноз.</p>
           </div>
-          <div class="prediction-scan-feedback">
-            <div class="prediction-scan-copy">
-              <span id="prediction-scan-message" role="status" data-i18n="replay.scan.checking">Проверяем реплей…</span>
-              <details id="prediction-scan-details" hidden>
-                <summary data-i18n="replay.scan.details">Технические подробности</summary>
-                <pre id="prediction-scan-raw"></pre>
-              </details>
-            </div>
+          <div class="prediction-scan-feedback" role="status">
+            <span id="prediction-scan-message" data-i18n="replay.scan.checking">Проверяем реплей…</span>
             <button type="button" class="text-action" data-action="recheck-result" data-i18n="replay.scan.retry">Перепроверить результат</button>
-            <button type="button" class="text-action" id="prediction-open-log" data-open-log data-i18n="overview.openLog" hidden>Открыть журнал событий</button>
           </div>
-          <div class="prediction-manual-buttons" role="group" aria-labelledby="prediction-manual-title" aria-describedby="prediction-manual-description">
+          <div class="prediction-manual-buttons">
             <button type="button" class="btn btn-outline" data-action="manual-win" data-i18n="manual.win">Победа</button>
             <button type="button" class="btn btn-outline" data-action="manual-loss" data-i18n="manual.loss">Поражение</button>
             <button type="button" class="btn btn-outline manual-cancel" data-action="manual-cancel" data-i18n="manual.cancel">Отменить и вернуть баллы</button>
-            <button type="button" class="btn btn-outline" id="prediction-sync" data-action="manual-sync" data-i18n="manual.sync" hidden>Проверить итог в Twitch</button>
           </div>
+          <button type="button" class="text-action" id="prediction-sync" data-action="manual-sync" data-i18n="manual.sync" hidden>Проверить итог в Twitch</button>
         </section>
         <div class="overview-detail"><span id="overview-latest-event">…</span><button type="button" class="text-action" data-goto="replays" data-i18n="minimal.openHistory">История матчей →</button></div>
       </section>
@@ -165,14 +148,12 @@
             <label for="playerName" data-i18n="settings.player">Ник игрока</label>
             <input id="playerName" type="text" placeholder="Ник из реплея" maxlength="160" data-i18n-placeholder="settings.player.ph"/>
             <details class="settings-inline-details" id="settings-player-choose">
-              <summary data-i18n="minimal.settings.selectPlayer">Выбрать игрока из недавнего реплея</summary>
+              <summary data-i18n="minimal.settings.selectPlayer">Выбрать игрока из последнего реплея</summary>
               <div class="player-discovery">
-                <div class="player-discovery-intro"><small data-i18n="onboarding.players.help">Выбери свой аккаунт в одном из недавних матчей и сохрани настройки.</small></div>
-                <label class="picker-replay-select" hidden><span data-i18n="onboarding.players.replay">Матч</span><select id="settings-roster"></select></label>
+                <div class="player-discovery-intro"><small data-i18n="onboarding.players.help">Выбери себя из последнего реплея. Ник и Toon Handle подставятся автоматически.</small></div>
                 <div id="settings-player-picker" class="player-picker" aria-live="polite"></div>
               </div>
             </details>
-            <button type="button" class="btn btn-outline setup-link" data-action="wizard"><span data-i18n="settings.wizard">Мастер настройки</span></button>
           </section>
 
           <section class="settings-card" aria-labelledby="settings-pred-title">
@@ -200,8 +181,7 @@
           <div class="form-buttons">
             <button type="button" class="btn btn-outline" id="updates-check" data-action="updates-check" data-i18n="updates.check">Проверить сейчас</button>
             <button type="button" class="btn btn-primary" id="updates-download" data-action="updates-download" data-i18n="updates.download" hidden>Скачать обновление</button>
-            <button type="button" class="btn btn-primary" id="updates-install" aria-describedby="updates-install-hint" data-action="updates-install" data-i18n="updates.install" hidden>Обновить и перезапустить</button>
-            <span class="field-hint" id="updates-install-hint" hidden></span>
+            <button type="button" class="btn btn-primary" id="updates-install" data-action="updates-install" data-i18n="updates.install" hidden>Обновить и перезапустить</button>
             <button type="button" class="text-action" id="updates-release" data-action="update" data-i18n="updates.release" hidden>Страница релиза ↗</button>
           </div>
           <p class="field-hint" id="updates-idle-hint" data-i18n="updates.idleHint">Для установки останови мониторинг и заверши текущий прогноз. Настройки и подключение Twitch сохранятся.</p>
@@ -250,7 +230,8 @@
         <div class="settings-savebar">
           <span id="settings-save-status" class="settings-save-status" role="status" aria-live="polite" data-i18n="minimal.settings.saved">Все изменения сохранены</span>
           <div class="form-buttons">
-            <button type="button" class="btn btn-primary short" data-action="save" aria-keyshortcuts="Control+S Meta+S" title="Ctrl+S"><span data-i18n="settings.save">Сохранить настройки</span></button>
+            <button type="button" class="btn btn-primary short" data-action="save"><span data-i18n="settings.save">Сохранить настройки</span></button>
+            <button type="button" class="btn btn-outline" data-action="wizard"><span data-i18n="settings.wizard">Мастер настройки</span></button>
           </div>
         </div>
       </section>
@@ -275,26 +256,25 @@
       </header>
       <div class="wizard-body">
         <section data-step="0">
-          <h3 id="wz-heading-0" tabindex="-1" data-i18n="onboarding.simple.player">Твой аккаунт HotS</h3>
+          <h3 data-i18n="onboarding.simple.player">Твой аккаунт HotS</h3>
           <p class="secondary" data-i18n="onboarding.simple.playerHelp">Выбери себя из недавнего реплея, чтобы приложение распознавало результаты твоих матчей. С одним ником доступно только ручное завершение прогнозов.</p>
           <div class="player-discovery wizard-discovery">
-            <label class="picker-replay-select" hidden><span data-i18n="onboarding.players.replay">Матч</span><select id="wz-roster"></select></label>
             <div id="wizard-player-picker" class="player-picker" aria-live="polite"></div>
           </div>
           <label for="wz-player" data-i18n="settings.player">Ник игрока</label>
           <input id="wz-player" type="text" maxlength="160" autocomplete="off" data-i18n-placeholder="settings.player.ph" />
-          <p class="wizard-field-error" id="wz-player-error" hidden data-i18n="onboarding.simple.needPlayer">Укажи ник игрока HotS или выбери его из реплея.</p>
           <details class="wizard-disclosure">
             <summary data-i18n="onboarding.simple.playerVerify">Проверить по последнему реплею</summary>
             <p class="field-hint" data-i18n="onboarding.simple.playerVerifyHint">Если реплеев пока нет, можно продолжить с ником. Для автоматического завершения сыграй матч, затем выбери себя из реплея в настройках до начала следующего матча.</p>
             <button type="button" class="btn btn-outline" data-wiz="test" data-i18n="wiz.p.btn">Проверить последний реплей</button>
-            <div class="wiz-result" id="wz-test-result" role="status" hidden></div>
+            <div class="wiz-result" id="wz-test-result" hidden></div>
           </details>
         </section>
         <section data-step="1">
-          <h3 id="wz-heading-1" tabindex="-1" data-i18n="onboarding.simple.twitch">Подключение Twitch</h3>
+          <h3 data-i18n="onboarding.simple.twitch">Подключение Twitch</h3>
           <p class="secondary" data-i18n="onboarding.simple.twitchHelp">Подключи свой канал Twitch. Получи код, открой страницу Twitch и подтверди доступ. Подключение сохранится между запусками.</p>
           <p id="wz-twitch-status" class="twitch-onboarding-state" role="status">…</p>
+          <button type="button" class="btn btn-outline" data-wiz="auth" data-i18n="twitch.connect">Подключить Twitch</button>
           <details class="wizard-disclosure" id="wz-twitch-details">
             <summary data-i18n="onboarding.simple.twitchClient">Настроить Twitch Client ID</summary>
             <p class="field-hint" data-i18n="onboarding.simple.clientHelp">Нужен Client ID приложения Public. Client Secret не используется.</p>
@@ -306,16 +286,16 @@
             <strong><span data-i18n="auth.label">Код для авторизации:</span> <span id="wz-auth-code">—</span></strong>
             <span id="wz-auth-info" data-i18n="wiz.t.pending">Ожидаем подтверждения Twitch…</span>
             <div class="form-buttons">
-              <button type="button" class="btn btn-outline" id="wz-copy-code" data-wiz="copy-code" data-i18n="onboarding.copy">Копировать код</button>
+              <button type="button" class="btn btn-outline" data-wiz="copy-code" data-i18n="onboarding.copy">Копировать код</button>
+              <button type="button" class="btn btn-outline" data-wiz="activate" data-i18n="auth.activate">Открыть Twitch и подтвердить ↗</button>
             </div>
           </div>
         </section>
         <section data-step="2">
-          <h3 id="wz-heading-2" tabindex="-1" data-i18n="onboarding.simple.ready">Готово к запуску</h3>
+          <h3 data-i18n="onboarding.simple.ready">Готово к запуску</h3>
           <p class="secondary" data-i18n="onboarding.simple.readyHelp">Мониторинг создаёт прогнозы для новых матчей HotS и завершает их по проверенным результатам. Если матч не удалось проверить, выбери результат вручную на главной.</p>
           <div class="wizard-ready">
             <div><span data-i18n="wiz.f.player">Игрок</span><strong id="wz-ch-player">…</strong></div>
-            <div><span data-i18n="onboarding.simple.resultLabel">Завершение прогноза</span><strong id="wz-ch-result">…</strong></div>
             <div><span>Twitch</span><strong id="wz-ch-twitch">…</strong></div>
             <div><span data-i18n="prediction.label">Прогноз Twitch</span><strong id="wz-ch-monitor" data-i18n="minimal.realDetail">Баллы зрителей</strong></div>
           </div>
