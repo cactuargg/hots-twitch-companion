@@ -94,12 +94,10 @@
 .prediction-manual-buttons .btn{min-height:44px}
 .prediction-manual-buttons .manual-cancel{color:var(--warning);border-color:#65513d}
 .prediction-manual-buttons .manual-cancel:hover:not(:disabled){border-color:var(--warning)}
-#prediction-sync{display:inline-flex;margin-top:10px;font-size:12px}
 @media(max-width:520px){
  .prediction-manual{padding:15px}
  .prediction-manual-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  .prediction-manual-buttons .btn{min-width:0;white-space:normal}
- .prediction-manual-buttons .manual-cancel{grid-column:1/-1}
 }
 
 
@@ -107,8 +105,23 @@
 .prediction-scan-feedback{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px;
   padding:12px 14px;margin:11px 0 16px;background:var(--surface-raised);
   border:1px solid var(--border);border-radius:8px}
-.prediction-scan-feedback span{font-size:12px;color:var(--muted-strong);line-height:1.5;flex:1 1 220px;
+.prediction-scan-copy{font-size:12px;color:var(--muted-strong);line-height:1.5;flex:1 1 220px;
   min-width:0;overflow-wrap:anywhere}
+.prediction-scan-copy details{margin-top:6px}
+.prediction-scan-copy summary{cursor:pointer;color:var(--muted-strong)}
+.prediction-scan-copy pre{max-height:10rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0 0}
 .prediction-scan-feedback .text-action{font-size:12px;flex-shrink:0;text-align:left}
 @media(max-width:520px){.prediction-scan-feedback{flex-direction:column;gap:5px}
+.prediction-scan-feedback>.prediction-scan-copy{flex:0 1 auto}
 .prediction-scan-feedback .text-action{align-self:flex-start}}
+
+.prediction-manual-heading{display:flex;align-items:baseline;gap:8px 14px;flex-wrap:wrap;margin-bottom:6px}
+.prediction-manual-heading h2{margin:0;font-size:17px}
+.prediction-phase{color:var(--accent);font-size:13px;font-weight:600}
+.prediction-manual-head #prediction-started{font-variant-numeric:tabular-nums;margin-bottom:8px;color:var(--muted)}
+.wide-ui .overview-command .mode-indicator{display:inline-flex;color:var(--muted-strong)}
+.wide-ui .overview-command .mode-indicator strong,.wide-ui .overview-command .mode-dot{display:none}
+.wide-ui .prediction-manual{margin:0 0 16px}
+#top-connected-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#overview-open-log{margin-top:5px}
+.last-settlement{margin:12px 0 0;color:var(--muted-strong);font-size:12px;line-height:1.5;overflow-wrap:anywhere}

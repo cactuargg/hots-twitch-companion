@@ -5,6 +5,11 @@ const state = { status: null, config: null, replays: [], logs: [], expandedRepla
 const code = { authUrl: 'https://www.twitch.tv/activate' };
 let toastTimer;
 
+function scrollToSection(element){
+ const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ element.scrollIntoView({block:'start',behavior:reduceMotion?'instant':'smooth'});
+}
+
 // Keep authentication pages outside the embedded application origin.
 function openExternalLink(raw){
  const url=new URL(raw);
@@ -19,9 +24,15 @@ function toast(message, error = false){ if(state.closing)return;const n=$('toast
 function safe(v){return v==null?'':String(v)}
 async function api(route, method='GET', data){
  if(state.closing)throw Error('Application closed');
+ if(route==='config'&&method==='POST'&&state.connectionLost)throw Error(t('connection.lost'));
  const options={method,headers:{'X-Companion':'1'},cache:'no-store'};
  if(data!==undefined){options.headers['Content-Type']='application/json';options.body=JSON.stringify(data)}
- const controller=new AbortController(); const timeout=setTimeout(()=>controller.abort(),45000); options.signal=controller.signal;
+ // These two reads only fetch in-memory state. A stalled local service should
+ // stop appearing healthy while longer disk scans and Twitch calls can finish.
+ const quickRead=method==='GET'&&(route==='status'||route==='bootstrap?includeReplays=0');
+ const controller=new AbortController();
+ const timeout=setTimeout(()=>controller.abort(),quickRead?6000:45000);
+ options.signal=controller.signal;
  (state.requestControllers??=new Set()).add(controller);
  try{const r=await fetch(base+'api/'+route,options);const x=await r.json();if(state.closing)throw Error('Application closed');if(!r.ok||x.error)throw Error(x.error||'HTTP '+r.status);return x}
  finally{clearTimeout(timeout);state.requestControllers.delete(controller)}

@@ -66,6 +66,27 @@ test('explicit Client ID still allows alternative Twitch app when there is no sh
  assert.equal(calls.length,1);
  assert.equal($('settings-advanced').open,false);
 });
+test('OAuth keeps unrelated profile and Prediction drafts unsaved',async()=>{
+ const {ctx,calls}=env(true);
+ ctx.state.config={playerName:'Old'};
+ ctx.state.hasUnsaved=true;
+ ctx.save=async()=>calls.push({route:'config'});
+ await ctx.action('auth');
+ assert.deepEqual(calls.map(c=>c.route),['auth']);
+ assert.equal(ctx.state.hasUnsaved,true);
+});
+test('a different OAuth client requires an explicit save before login',async()=>{
+ const {ctx,calls,$}=env(true);
+ ctx.state.config={clientId:'old'};
+ ctx.state.hasUnsaved=true;
+ ctx.save=async()=>calls.push({route:'config'});
+ $('clientId').value='replacement';
+ await ctx.action('auth');
+ assert.deepEqual(calls,[]);
+ assert.equal(ctx.toastValue.message,'settings.saveClientFirst');
+ assert.equal($('clientId').focused,true);
+ assert.equal(ctx.state.hasUnsaved,true);
+});
 test('wizard hides advanced Client ID when app login works and preserves developer override',()=>{
  assert.match(onboarding,/!id&&!state\.status\?\.hasTwitchApp/);
  assert.match(onboarding,/wz-twitch-details'\)\.hidden=/);

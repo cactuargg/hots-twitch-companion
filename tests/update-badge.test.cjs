@@ -19,9 +19,9 @@ test('render shows the badge only when both version and URL are known',()=>{
   t:(k,v)=>k==='update.available'?'Update available: v'+v.version:'',
   state:{replays:[]},
   monitoringView:()=>({phase:'off',prediction:'none',twitch:'disconnected'}),
-  renderSettingsDraft(){},showLogs(){},
+  renderSettingsDraft(){},renderPredictionActions(){},renderLastSettlement(){},showLogs(){},
  });
- const render=app.slice(app.indexOf('function render(s)'),app.indexOf('async function loadStatus()'));
+ const render=app.slice(app.indexOf('function render(s)'),app.indexOf('async function loadStatus('));
  vm.runInContext(render,ctx);
  vm.runInContext('render({version:"0.9.3",updateVersion:"0.9.4",updateURL:"https://example.com"})',ctx);
  assert.equal(badge.hidden,false);

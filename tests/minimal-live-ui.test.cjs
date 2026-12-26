@@ -29,21 +29,24 @@ function harness(){
   if(!elements.has(id))elements.set(id,{
    id, textContent:'',hidden:false,dataset:{},attrs:{},value:'',
    classList:{classes:new Set(),toggle(key,on){ if(on)this.classes.add(key);else this.classes.delete(key); }},
-   setAttribute(key,value){this.attrs[key]=value;}
+   setAttribute(key,value){this.attrs[key]=value;},contains(){return false}
   });
   return elements.get(id);
  };
  const btn=get('main-button');
- const t=(key,vars)=>key==='minimal.lastEvent'?'Latest: '+vars.message:key;
+ const actions=['manual-win','manual-loss','manual-cancel','manual-sync','recheck-result'].map(action=>{
+  const button=get(action);button.dataset.action=action;return button;
+ });
+ const t=(key,vars)=>key==='minimal.lastEvent'?'Latest: '+vars.message:key==='manual.lastResult'?vars.result+' '+vars.time:key;
  const context={
-  $:get,document:{querySelector:(sel)=>sel==='.overview-toggle'?btn:null},
+  $:get,document:{querySelector:(sel)=>sel==='.overview-toggle'?btn:null,querySelectorAll:()=>actions},
   state:{config:{playerName:'Demo'},status:null,replays:[]},
-  t,showLogs:()=>{},renderWizard:()=>{}
+  lang:'en',t,predictionStartLabel:at=>'Opened '+at,showLogs:()=>{},renderWizard:()=>{}
  };
  vm.createContext(context);
  const source=fs.readFileSync(path.join(dir,'assets','app.js'),'utf8');
  const from=source.indexOf('function monitoringView(');
- const end=source.indexOf('async function loadStatus()',from);
+ const end=source.indexOf('async function loadStatus(',from);
  assert.ok(from>=0&&end>from);
  vm.runInContext(source.slice(from,end),context);
  return {context,get,btn};
@@ -57,11 +60,29 @@ test('Home shows real viewer points with the latest match and one action',()=>{
  assert.equal(get('overview-state-title').textContent,'overview.state.watching');
  assert.equal(get('app-version').textContent,'v0.9.0');
  assert.equal(get('overview-twitch').textContent,'@demo');
+ assert.equal(get('top-connected-text').textContent,'Twitch · @demo');
  assert.equal(get('overview-last-map').textContent,'Dragon Shire');
  assert.equal(get('overview-last-outcome').textContent,'badge.win');
- assert.equal(get('overview-alert').hidden,false);
+ assert.equal(get('overview-alert').hidden,true);
+ assert.equal(get('automation-mode-detail').textContent,'minimal.realDetail');
  assert.equal(btn.dataset.action,'toggle');
  assert.equal(get('start-label').textContent,'start.stop');
+});
+
+test('the last recorded Prediction is independent of the selected channel and requested outcome',()=>{
+ const {context,get}=harness(),box=get('overview-last-settlement');
+ const st={lastSettlementAt:1700000000000,channel:'other',connected:true,pendingOutcome:'win'};
+ for(const [raw,label] of [['cancel (manual)','manual.canceled'],['win (Twitch)','badge.win'],['loss (match.StormReplay)','badge.loss']]){
+  context.render({...st,lastResult:raw});
+  assert.equal(box.hidden,false);assert.ok(box.textContent.startsWith(label+' '));
+  assert.ok(!box.textContent.includes('other'));
+ }
+ for(const raw of ['external (Twitch)','legacy win','','win (']) {
+  context.render({...st,lastResult:raw});assert.equal(box.textContent,'manual.lastCompleted');
+ }
+ for(const override of [{active:true},{creationUnconfirmed:true},{lastSettlementAt:0},{lastSettlementAt:'invalid'}]){
+  context.render({...st,...override});assert.equal(box.hidden,true);
+ }
 });
 test('uncertain Twitch creation stays visible after restart',()=>{
  const {context,get}=harness();
@@ -81,13 +102,55 @@ test('failed creation preflight is visible on Home without claiming an uncertain
  assert.equal(get('reconcile-creation').hidden,true);
 });
 test('unconfirmed wager requires explicit reconciliation before starting',async()=>{
- const {context,get}=harness();
+ const {context,get,btn}=harness();
  context.render({running:false,active:false,realMode:true,connected:true,
   twitchPhase:'connected',monitorPhase:'off',creationUnconfirmed:true,logs:[]});
  assert.equal(get('reconcile-creation').hidden,false);
+ assert.equal(btn.hidden,true);
  context.render({running:false,active:false,realMode:true,connected:true,
   twitchPhase:'connected',monitorPhase:'off',creationUnconfirmed:false,logs:[]});
  assert.equal(get('reconcile-creation').hidden,true);
+ assert.equal(btn.hidden,false);
+});
+
+test('a configured player who is disconnected gets a direct Twitch connection action',()=>{
+ const {context,get,btn}=harness();
+ context.render({running:false,active:false,connected:false,logs:[]});
+ assert.equal(btn.dataset.action,'twitch-settings');
+ assert.equal(get('start-label').textContent,'twitch.connect');
+ assert.equal(get('overview-state-title').textContent,'overview.connect.title');
+});
+
+test('pending settlement keeps the matching retry and read-only sync available',()=>{
+ const {context,get}=harness();
+ const st={active:true,activePredictionId:'a',activePredictionStartedAt:1000,pendingOutcome:'loss'};
+ context.render(st);
+ assert.equal(get('prediction-phase').textContent,'manual.awaitingConfirmation');
+ assert.equal(get('prediction-started').textContent,'Opened 1000');
+ for(const action of ['manual-win','manual-cancel','recheck-result'])assert.equal(get(action).disabled,true);
+ for(const action of ['manual-win','manual-cancel','recheck-result'])assert.equal(get(action).hidden,true);
+ assert.equal(get('manual-loss').textContent,'manual.retry');
+ for(const action of ['manual-loss','manual-sync'])assert.equal(get(action).disabled,false);
+ context.state.connectionLost=true;context.render(st);
+ assert.equal(get('overview-state-title').textContent,'overview.offline');
+ assert.equal(get('top-connected-text').textContent,'top.unknown');
+ assert.equal(get('top-connection').classList.classes.has('connected'),false);
+ for(const action of ['manual-loss','manual-sync'])assert.equal(get(action).disabled,true);
+ context.state.connectionLost=false;context.render({...st,pendingOutcome:''});
+ for(const action of ['manual-win','manual-loss','manual-cancel','recheck-result','manual-sync'])assert.equal(get(action).disabled,false);
+ for(const action of ['manual-win','manual-cancel','recheck-result'])assert.equal(get(action).hidden,false);
+});
+
+test('a local state write failure remains actionable after monitoring is paused',()=>{
+ const {context,get}=harness();
+ const st={active:true,activePredictionId:'p',activePredictionStartedAt:1000,
+  replayScan:{code:'state_save_error',detail:'Disk full',checkedAt:Date.now()}};
+ context.render({...st,running:true});
+ assert.match(get('prediction-scan-message').textContent,/state_save_error.*retrySave/);
+ assert.equal(get('prediction-scan-raw').textContent,'Disk full');
+ assert.equal(get('prediction-scan-details').hidden,false);
+ context.render({...st,running:false});
+ assert.match(get('prediction-scan-message').textContent,/state_save_error.*resumeSave/);
 });
 test('real viewer-point mode remains visibly warned; missing player opens setup',()=>{
  const {context,get,btn}=harness();

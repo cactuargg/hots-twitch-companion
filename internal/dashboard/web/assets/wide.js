@@ -41,7 +41,7 @@ function wideSyncControls(){
  if($('wide-scale-value'))$('wide-scale-value').textContent=$('obs-scale').value+'%';
 }
 function initWide(){
- const draftBeforeWide=renderSettingsDraft;renderSettingsDraft=function(){draftBeforeWide();if(wideState.ready)wideUpdateDraft()};
+ const draftBeforeWide=renderSettingsDraft;renderSettingsDraft=function(){if(wideState.ready)wideUpdateDraft();else draftBeforeWide()};
  document.documentElement.classList.add('wide-ui');wideState.ready=true;
  const home=$('view-dashboard'),history=$('view-replays'),settings=$('view-settings');
  for(const el of [home.querySelector('h1'),$('tab-dashboard').querySelector('span')])wideLabel(el,'overview');wideLabel(home.querySelector('.view-heading p'),'sub');
@@ -51,6 +51,13 @@ function initWide(){
  const maskTitle=wideEl('h2');wideLabel(maskTitle,'overlays');const maskSelect=$('session-mask-mode');maskBox.append(maskTitle,maskSelect.closest('label'),$('session-mask-enabled').closest('label'),$('session-phase'));
  live.append(scoreBox,document.querySelector('.overview-command'),maskBox);home.querySelector('.view-heading').after(live);live.after($('session-feedback'));strip.remove();
  const matchPanel=wideEl('section','current-match-panel'),matchTitle=wideEl('h2');matchTitle.dataset.i18n='obs.lobbyTitle';matchTitle.textContent=ot('lobbyTitle');const matchFrame=wideEl('iframe','current-match-frame');matchFrame.id='current-match-frame';matchFrame.title=ot('lobbyTitle');matchFrame.setAttribute('sandbox','allow-scripts allow-same-origin');matchFrame.src=new URL('./assets/lobby-widget.html?preview=1',location.href).href;matchPanel.append(matchTitle,matchFrame);live.after(matchPanel);
+ const narrow=window.matchMedia('(max-width:900px)');
+ const positionPrediction=()=>{
+   const card=$('prediction-manual'),focus=card.contains(document.activeElement)?document.activeElement:null;
+   (narrow.matches?live:matchPanel).before(card);
+   if(focus)focus.focus({preventScroll:true});
+ };
+ positionPrediction();narrow.addEventListener('change',positionPrediction);
  home.querySelector('.section-heading').hidden=true;document.querySelector('.overview-summary').hidden=true;document.querySelector('.overview-detail').hidden=true;
  const filters=wideEl('div','wide-filters');
  for(const [key,title,opts]of [['period','period',[['session','session'],['week','week'],['month','month'],['all','all']]],['mode','mode',[['all','allModes'],['50091','ranked'],['50001','quick'],['50101','aram'],['50051','unranked']]]])filters.append(wideChoice(key,title,opts,wideState[key],value=>{wideState[key]=value;wideState.page=1;renderWideHistory()}));
@@ -60,8 +67,8 @@ function initWide(){
  const workspace=wideEl('div','wide-workspace'),matches=wideEl('section','wide-matches'),stats=wideEl('aside','wide-stats'),listTitle=wideEl('h2');wideLabel(listTitle,'history');matches.append(listTitle);const list=wideEl('div');list.id='wide-matches';matches.append(list);const pager=wideEl('nav','wide-pagination');pager.id='wide-pagination';pager.setAttribute('aria-label',wt('history'));matches.append(pager);
  const importRow=wideEl('div','wide-import'),coverage=wideEl('div');coverage.id='wide-coverage';const importButton=wideButton(wt('import'),wideImport);wideLabel(importButton,'import');importButton.id='wide-import';importRow.append(coverage,importButton);matches.append(importRow);const importStatus=wideEl('p','field-hint');importStatus.id='wide-import-status';importStatus.setAttribute('role','status');matches.append(importStatus);
  const statsHead=wideEl('div','wide-statshead'),statsTitle=wideEl('h2');wideLabel(statsTitle,'statistics');statsHead.append(statsTitle,wideChoice('statistics','statistics',[['heroes','heroes'],['maps','maps']],wideState.stat,value=>{wideState.stat=value;renderWideHistory()}));stats.append(statsHead);const statList=wideEl('div');statList.id='wide-statistics';stats.append(statList);const note=wideEl('p','field-hint');wideLabel(note,'statNote');stats.append(note);workspace.append(matches,stats);home.append(workspace);
- const archive=wideEl('details','secondary-details wide-archive'),summary=wideEl('summary');wideLabel(summary,'archive');archive.append(summary,$('session-journal'));home.append(archive);$('session-history-link').addEventListener('click',()=>{archive.open=true;archive.scrollIntoView({block:'start'})});
- const oldReplays=wideEl('details','secondary-details wide-recent'),oldSummary=wideEl('summary');wideLabel(oldSummary,'recent');oldReplays.append(oldSummary,history.querySelector('.content-panel'));home.append(oldReplays);
+ const archive=wideEl('details','secondary-details wide-archive'),summary=wideEl('summary');wideLabel(summary,'archive');archive.append(summary,$('session-journal'));home.append(archive);
+ const oldReplays=wideEl('details','secondary-details wide-recent'),oldSummary=wideEl('summary');wideLabel(oldSummary,'recent');oldReplays.append(oldSummary,history.querySelector('.head-actions'),history.querySelector('.content-panel'));home.append(oldReplays);
  const diagnostics=$('diagnostics-details');
  // Keep all settings on one page. Reuse existing inputs and handlers.
  settings.querySelector('.settings-nav').remove();const pages={};for(const p of settings.querySelectorAll('.settings-page'))pages[p.dataset.section]=p;
@@ -77,54 +84,345 @@ function initWide(){
  for(const remaining of [...pages.predictions.children]){if(remaining!==prediction&&remaining.textContent.trim())remaining.remove()}
  const obsCards=[...pages.overlays.querySelectorAll('.obs-card')];for(const card of obsCards){card.classList.add('wide-settingscol');overlays.append(card)}
  const obsError=$('obs-error');overlays.append(obsError);const obsHelp=pages.overlays.querySelector('[data-i18n="obs.obsHelp"]');if(obsHelp){obsHelp.classList.add('wide-obs-help');wideLabel(obsHelp,'obsHelp');overlays.append(obsHelp)};
- const appCol=wideEl('section','wide-settingscol'),dataCol=wideEl('section','wide-settingscol');appCol.append(pages.application.querySelector('.settings-language'),pages.application.querySelector('.update-settings'));const dataImport=wideButton(wt('import'),wideImport);wideLabel(dataImport,'import');dataCol.append(dataImport);const dataHint=wideEl('p','field-hint');wideLabel(dataHint,'importHint');dataCol.append(dataHint,diagnostics);for(const child of [...pages.application.children])dataCol.append(child);system.append(appCol,dataCol);
+ const appCol=wideEl('section','wide-settingscol'),dataCol=wideEl('section','wide-settingscol');appCol.append(pages.application.querySelector('.settings-language'),pages.application.querySelector('.update-settings'));const dataImport=wideButton(wt('import'),wideImport);wideLabel(dataImport,'import');dataImport.id='settings-import';dataCol.append(dataImport);const dataStatus=wideEl('p','field-hint');dataStatus.id='settings-import-status';dataStatus.setAttribute('role','status');dataCol.append(dataStatus);const dataHint=wideEl('p','field-hint');wideLabel(dataHint,'importHint');dataCol.append(dataHint,diagnostics);for(const child of [...pages.application.children])dataCol.append(child);system.append(appCol,dataCol);
  groups.append(connection,overlays,system);settings.querySelector('.view-heading').after(groups);settings.querySelector('.settings-savebar').append($('obs-apply'));for(const p of Object.values(pages))p.remove();settings.querySelector('.settings-stack')?.remove();
+ const jumps=wideEl('nav','wide-jumps');
+ jumps.dataset.i18nAriaLabel='nav.settings';
+ for(const [section,label] of [[connection,'connection'],[copy,'predictionCopy'],[overlays,'overlays'],[system,'system']]){
+   const heading=section.querySelector('h2');
+   heading.tabIndex=-1;
+   const jump=wideButton(wt(label),()=>{
+     heading.focus({preventScroll:true});
+     scrollToSection(section);
+   },'text-action');
+   wideLabel(jump,label);
+   jumps.append(jump);
+ }
+ groups.before(jumps);
+ input.dataset.i18nAriaLabel='wide.search';
+ pager.dataset.i18nAriaLabel='wide.history';
+ matchFrame.dataset.i18nTitle='obs.lobbyTitle';
  wideLabel(settings.querySelector('.view-heading p'),'settingsSub');
  const saveButton=settings.querySelector('[data-action=save]');saveButton.removeAttribute('data-action');saveButton.dataset.wideSave='true';wideLabel(saveButton.querySelector('span'),'save');saveButton.addEventListener('click',wideSave);settings.querySelector('.settings-savebar').hidden=false;
- obsSection=name=>{const target=name==='overlays'?overlays:name==='application'?system:connection;target.scrollIntoView({block:'start',behavior:'smooth'})};
+ obsSection=(name,scroll=true)=>{const target=name==='overlays'?overlays:name==='application'?system:connection;if(scroll)scrollToSection(target)};
  $('obs-apply').hidden=true;
  wideProxySelect('session-mask-mode','maskMode',[['auto','auto'],['show','show'],['hide','hide']]);wideProxySelect('obs-ranked','countFilter',[['false','allSupported'],['true','rankedOnly']]);wideProxySelect('obs-style','style',[['nexus','nexus'],['minimal','minimal']]);wideProxySelect('lang','language',[['ru','wide.languageRu'],['en','wide.languageEn']]);
  const maskMode=wideChoice('settings-mask','maskMode',[['auto','auto'],['show','show'],['hide','hide']],'auto',value=>{ $('session-mask-mode').value=value;$('session-mask-mode').dispatchEvent(new Event('change'))});maskMode.dataset.maskSettings='true';$('obs-mask-ranked').closest('label').after(maskMode);
  for(const checkbox of settings.querySelectorAll('input[type=checkbox]')){checkbox.setAttribute('role','switch');checkbox.closest('label')?.classList.add('wide-switch')}
  $('session-mask-enabled').setAttribute('role','switch');$('session-mask-enabled').closest('label').classList.add('wide-switch');
- $('obs-scale').type='range';$('obs-scale').step='5';const scaleOutput=wideEl('output');scaleOutput.id='wide-scale-value';$('obs-scale').before(scaleOutput);
+ $('obs-scale').type='range';$('obs-scale').step='5';const scaleOutput=wideEl('span');scaleOutput.id='wide-scale-value';scaleOutput.setAttribute('aria-hidden','true');$('obs-scale').before(scaleOutput);
 
  for(const [card,ids,key]of [[obsCards[0],['obs-scale','obs-win-color','obs-loss-color','obs-backdrop','obs-labels'],'appearance'],[obsCards[1],['obs-mask-file','obs-clear-image'],'image']]){const details=wideEl('details','wide-more'),sum=wideEl('summary');wideLabel(sum,key);details.append(sum);for(const id of ids){const input=$(id);const container=id==='obs-clear-image'?input:input.closest('label');if(container)details.append(container)}card.append(details)}
- for(const [card,kind]of [[obsCards[0],'score'],[obsCards[1],'mask']]){const heading=card.querySelector('h2'),main=wideEl('div','wide-obs-main'),extra=wideEl('div','wide-obs-extra'),actions=wideEl('div','wide-obs-actions'),more=card.querySelector('.wide-more');if(kind==='score'){main.append($('obs-theme-controls'));main.append($('obs-enabled').closest('label'),document.querySelector('[data-proxy=obs-style]').parentElement);more.append(document.querySelector('[data-proxy=obs-ranked]').parentElement);more.append(card.querySelector('[for=obs-custom-css]'),$('obs-custom-css'),$('obs-custom-css-help'));extra.append(card.querySelector('.obs-preview'),$('obs-css-preview'))}else{main.append($('obs-mask-enabled').closest('label'),maskMode);extra.append($('obs-mask-ranked').closest('label'),$('obs-mask-preview'));more.append(card.querySelector('[data-i18n="obs.maskHelp"]'))}actions.append($('obs-copy-'+kind),$('obs-'+kind+'-url'));card.replaceChildren(heading,main,extra,actions,more)}
+ const saveError=wideEl('p','session-error');
+ saveError.id='obs-save-error';
+ saveError.setAttribute('role','alert');
+ saveError.hidden=true;
+ overlays.querySelector('header').append(saveError);
+ for(const [card,kind]of [[obsCards[0],'score'],[obsCards[1],'mask']]){
+   const heading=card.querySelector('h2'),main=wideEl('div','wide-obs-main'),extra=wideEl('div','wide-obs-extra');
+   const actions=wideEl('div','wide-obs-actions'),more=card.querySelector('.wide-more');
+   const hint=wideEl('p','field-hint');
+   hint.id='obs-'+kind+'-live';
+   hint.dataset.i18n=kind==='score'?'settings.scoreLive':'settings.maskLive';
+   hint.textContent=t(hint.dataset.i18n);
+   if(kind==='score'){
+     $('obs-enabled').setAttribute('aria-describedby',hint.id);
+     main.append($('obs-theme-controls'),$('obs-enabled').closest('label'),hint,document.querySelector('[data-proxy=obs-style]').parentElement);
+     more.append(document.querySelector('[data-proxy=obs-ranked]').parentElement);
+     more.append(card.querySelector('[for=obs-custom-css]'),$('obs-custom-css'),$('obs-custom-css-help'));
+     extra.append(card.querySelector('.obs-preview'),$('obs-css-preview'));
+   }else{
+     $('obs-mask-enabled').setAttribute('aria-describedby',hint.id);
+     maskMode.setAttribute('aria-describedby',hint.id);
+     main.append($('obs-mask-enabled').closest('label'),maskMode,hint,$('obs-mask-ranked').closest('label'));
+     extra.append($('obs-mask-preview'));
+     more.append(card.querySelector('[data-i18n="obs.maskHelp"]'));
+   }
+   actions.append($('obs-copy-'+kind),$('obs-'+kind+'-url'));
+   card.replaceChildren(heading,main,extra,actions,more);
+ }
  const updates=appCol.querySelector('.update-settings'),updateDetails=wideEl('details','wide-more'),updateSummary=wideEl('summary',null,lang==='ru'?'Подробности обновления':'Update details');wideLabel(updateSummary,'updateDetails');updateDetails.append(updateSummary);for(const child of [...updates.children])if(child.id!=='updates-title'&&child.id!=='updates-status'&&!child.classList.contains('updates-preference'))updateDetails.append(child);updates.append(updateDetails);
- document.addEventListener('input',wideUpdateDraft);document.addEventListener('change',wideUpdateDraft);renderWide();
+ document.addEventListener('input',wideUpdateDraft);
+ document.addEventListener('change',wideUpdateDraft);
+ document.addEventListener('keydown',handleSettingsSaveKey);
+ settings.addEventListener('focusin',revealSettingsFocus);
+ renderWide();
 }
-function wideUpdateDraft(event){if(!wideState.ready||event?.target?.id==='game-profile-active')return;for(const id of ['predTitle','predWin','predLoss']){const el=document.querySelector('[data-count-for='+id+']');if(el)el.textContent=$(id).value.length+'/'+$(id).maxLength}if(event?.target?.type!=='radio')wideSyncControls();const status=$('settings-save-status');if(status)status.textContent=state.wideSaving?t('settings.wait'):wt(state.hasUnsaved||obsDirty?'unsaved':'saved');if(typeof renderGameProfiles==='function')renderGameProfiles()}
-async function wideSave(){const b=document.querySelector('[data-wide-save]');if(b.disabled)return;if(obsBusy||state.busy||state.saving||state.languageSaving){toast(t('settings.wait'),true);return}b.disabled=true;state.wideSaving=true;$('view-settings').inert=true;wideUpdateDraft();try{if(state.hasUnsaved)await save();if(obsDirty){obsState=await api('sessions/preferences','POST',{preferences:obsInputs()});obsDirty=false;renderObs()}toast(wt('saved'))}catch(e){toast(e.message,true)}finally{state.wideSaving=false;b.disabled=false;$('view-settings').inert=false;wideUpdateDraft()}}
-async function wideImport(){if(state.hasUnsaved){toast(t('settings.draftRemaining'),true);return}await obsRun(async()=>{obsState=await api('sessions/import','POST',{});renderObs()})}
+function wideUpdateDraft(event){
+ if(!wideState.ready||event?.target?.id==='game-profile-active')return;
+ if(event?.target?.closest('#view-settings')&&event.target.getClientRects().length)wideState.lastSettingsField=event.target;
+ if(event?.target?.id==='predWin'||event?.target?.id==='predLoss'){
+   $('predWin').setCustomValidity('');
+   $('predLoss').setCustomValidity('');
+ }
+ for(const id of ['predTitle','predWin','predLoss']){
+   const el=document.querySelector('[data-count-for='+id+']');
+   if(el)el.textContent=$(id).value.length+'/'+$(id).maxLength;
+ }
+ if(event?.target?.type!=='radio')wideSyncControls();
+ syncBrowserCloseGuard();
+ const failure=obsDirty&&state.obsSaveError;
+ const errorBox=$('obs-save-error');
+ errorBox.hidden=!failure;
+ const explanation=failure?t(failure.key)+' '+failure.detail:'';
+ if(errorBox.textContent!==explanation)errorBox.textContent=explanation;
+ const status=$('settings-save-status');
+ if(status){
+   const dirty=hasSettingsDraft();
+   const offline=dirty&&!!state.connectionLost;
+   const message=offline?t('settings.offlineDraft'):state.wideSaving?t('settings.wait'):
+     failure&&!state.hasUnsaved?t(failure.key):wt(dirty?'unsaved':'saved');
+   if(status.textContent!==message)status.textContent=message;
+   status.classList.toggle('dirty',dirty);
+   status.closest('.settings-savebar').classList.toggle('has-draft',dirty||!!state.wideSaving);
+   const save=document.querySelector('[data-wide-save]');
+   if(save)save.disabled=!!state.wideSaving||!!state.connectionLost;
+ }
+ renderInstallGuard(state.status);
+ renderAutomationSwitch();
+ if(typeof renderGameProfiles==='function')renderGameProfiles();
+}
+function renderAutomationSwitch(){
+ const field=$('wide-auto-predictions');
+ if(!field)return;
+ field.checked=!!state.status?.running;
+ field.disabled=!state.status||!!state.status.stopping||!!state.connectionLost||!!state.busy||!!state.wideSaving||
+   (!field.checked&&!!state.status.creationUnconfirmed);
+}
+function handleSettingsSaveKey(event){
+ if(event.defaultPrevented||event.isComposing||event.shiftKey||event.altKey||!(event.ctrlKey||event.metaKey))return;
+ if(event.code!=='KeyS'&&event.key.toLowerCase()!=='s')return;
+ if(!$('view-settings').classList.contains('active')||$('app-main').hidden||!$('wizard').hidden)return;
+ event.preventDefault();
+ if(!event.repeat&&!state.wideSaving&&(state.hasUnsaved||obsDirty))void wideSave();
+}
+function revealSettingsFocus(event){
+ const bar=document.querySelector('.settings-savebar.has-draft');
+ if(!bar||bar.contains(event.target))return;
+ const field=event.target.getBoundingClientRect(),actions=bar.getBoundingClientRect();
+ if(field.bottom>actions.top-4&&field.top<actions.bottom){
+   event.target.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
+ }
+}
+function validatePredictionDraft(){
+ const win=$('predWin'),loss=$('predLoss');
+ win.setCustomValidity('');
+ loss.setCustomValidity('');
+ const winLabel=win.value.trim()||t('prediction.win');
+ const lossLabel=loss.value.trim()||t('prediction.loss');
+ if(winLabel.toLowerCase()!==lossLabel.toLowerCase())return true;
+ const field=loss.value.trim()?loss:win;
+ field.setCustomValidity(t('settings.distinctOutcomes'));
+ field.focus();
+ field.reportValidity();
+ return false;
+}
+async function wideSave(){
+ const button=document.querySelector('[data-wide-save]');
+ if(state.connectionLost){toast(t('settings.offlineDraft'),true);return}
+ if(button.disabled||state.wideSaving)return;
+ if(obsBusy||state.busy||state.saving||state.languageSaving){toast(t('settings.wait'),true);return}
+ if(state.hasUnsaved&&(!validateGameProfileDraft()||!validatePredictionDraft()))return;
+ if(!obsValidateDraft())return;
+ const settings=$('view-settings');
+ const active=document.activeElement;
+ const resume=active===button?wideState.lastSettingsField:active;
+ button.disabled=true;
+ button.setAttribute('aria-busy','true');
+ state.wideSaving=true;
+ settings.inert=true;
+ wideUpdateDraft();
+ let mainSaved=false,writingObs=false;
+ try{
+  if(state.hasUnsaved){await save();mainSaved=true}
+  if(obsDirty){
+   writingObs=true;
+   obsState=await obsRequest('sessions/preferences','POST',obsDraftRequest());
+   writingObs=false;
+   delete state.obsSaveError;
+   obsDirty=false;
+   renderObs();
+  }
+  if(!state.hasUnsaved)toast(wt('saved'));
+ }catch(e){
+  if(writingObs){
+   const partial=mainSaved||state.obsSaveError?.key==='settings.partialSave';
+   const key=partial?'settings.partialSave':'settings.obsSaveFailed';
+   state.obsSaveError={key,detail:String(e.message||'')};
+   toast(t(key),true);
+  }else toast(e.message,true);
+ }
+ finally{
+  state.wideSaving=false;
+  button.disabled=false;
+  button.removeAttribute('aria-busy');
+  settings.inert=false;
+  wideUpdateDraft();
+  if(settings.classList.contains('active')&&$('wizard').hidden&&settings.contains(resume)&&
+     (document.activeElement===document.body||document.activeElement===button)){
+    resume.focus();
+  }
+ }
+}
+async function wideImport(source){
+ if(state.hasUnsaved){toast(t('settings.draftRemaining'),true);return}
+ const options=source==='statistics'?{source}:{};
+ await obsRun(async()=>{obsState=await obsRequest('sessions/import','POST',options);renderObs()})
+}
 function renderWide(){if(!wideState.ready||!$('wide-matches'))return;wideSyncControls();wideUpdateDraft();
- if($('wide-auto-predictions')){$('wide-auto-predictions').checked=!!state.status?.running;$('wide-auto-predictions').disabled=!!state.busy||!!state.wideSaving}
- if(obsState){const mask=document.querySelector('[data-mask-settings]');for(const input of mask.querySelectorAll('input')){input.checked=input.value===obsState.preferences.maskMode;input.disabled=!obsState.preferences.maskEnabled}const imp=obsState.import||{};$('wide-import').disabled=!!imp.running;$('wide-import-status').textContent=imp.running?wt('importing',{done:imp.processed||0,total:imp.total||0}):imp.processed?wt('imported',{n:imp.added||0,errors:imp.errors||0}):'';if(imp.error)$('wide-import-status').textContent+=' · '+imp.error}
- const key=JSON.stringify([obsState?.matches,obsState?.current,obsState?.player,lang]);if(key!==wideState.key){wideState.key=key;renderWideHistory()}
+ if(obsState){const mask=document.querySelector('[data-mask-settings]');for(const input of mask.querySelectorAll('input')){input.checked=input.value===obsState.preferences.maskMode;input.disabled=!obsState.preferences.maskEnabled}}
+ const key=JSON.stringify([obsState?.archiveRevision??obsState?.journalRevision??obsState?.matches,obsState?.current?.id,obsState?.player,lang]);if(key!==wideState.key){wideState.key=key;renderWideHistory()}
 }
-function renderWideHistory(){
+function renderWideHistory({pageChange=false}={}){
  if(!wideState.ready||!$('wide-matches'))return;const all=(obsState?.matches||[]).filter(m=>m.player===obsState?.player),rows=wideFilterMatches(all,wideState,obsState?.current),stats=wideStatistics(rows,wideState.stat==='heroes'?'hero':'map'),page=widePaginate(rows,wideState.page,wideState.size);wideState.page=page.current;
  for(const key of ['period','mode'])for(const input of document.querySelectorAll('[data-choice='+key+'] input'))input.checked=input.value===wideState[key];
  $('wide-total').textContent=wt('summary',{w:stats.wins,l:stats.losses,rate:stats.rate==null?'—':stats.rate});
- const chips=$('wide-chips');chips.replaceChildren();for(const key of ['hero','map'])if(wideState[key])chips.append(wideButton((wideState[key]==='@unknown'?wt(key==='hero'?'otherHero':'otherMap'):wideState[key])+' ×',()=>{wideState[key]='';wideState.page=1;renderWideHistory()},'wide-chip'));
- const list=$('wide-matches');list.replaceChildren();if(!rows.length)list.append(line(wt(all.length?'empty':'noHistory'),'empty-mini'));
- for(const m of page.items){const details=wideEl('details','wide-match'),summary=wideEl('summary'),avatar=wideEl('span','wide-avatar',m.hero?m.hero.slice(0,2):'?'),info=wideEl('span','wide-matchinfo'),title=wideEl('strong',null,m.hero||wt('otherHero')),map=wideEl('small',null,(m.map||wt('otherMap'))+' · '+wideModeName(m.mode)),end=wideEl('span','wide-matchend');info.append(title,map);end.append(resultBadge(m.result),wideEl('small',null,wideDate(wideMatchTime(m))));summary.append(avatar,info,end);details.dataset.result=m.result;details.append(summary);
-  const body=wideEl('div','wide-matchbody');const marks=[m.historical?wt('historical'):'',m.needsAssignment?wt('pending'):'',m.manual?wt('manual'):'',m.excluded?wt('excluded'):''].filter(Boolean);if(marks.length)body.append(line(marks.join(' · '),'session-notice'));if(m.file)body.append(line(m.file,'field-hint'));if(m.players?.length){const roster=wideEl('div','player-list');for(const p of m.players)roster.append(playerRow(p,String(p.toonHandle||'').toLowerCase()===String(obsState.player).toLowerCase()));body.append(roster)}
-  const tools=sessionMatch(m,(obsState.sessions||[]).filter(s=>s.player===obsState.player));body.append(tools);details.append(body);list.append(details)
+ const focused=document.activeElement;
+ const chips=$('wide-chips'),pager=$('wide-pagination'),target=$('wide-statistics');
+ const pagerFocus=pager.contains(focused);
+ const statsFocus=target.contains(focused);
+ chips.replaceChildren();
+ for(const key of ['hero','map']){
+  if(!wideState[key])continue;
+  const name=wideState[key]==='@unknown'?wt(key==='hero'?'otherHero':'otherMap'):wideState[key];
+  const chip=wideButton(name+' ×',()=>{
+   wideState[key]='';
+   wideState.page=1;
+   renderWideHistory();
+   $('wide-search').focus();
+  },'wide-chip');
+  chip.dataset.filterKey=key;
+  chip.setAttribute('aria-label',wt('remove')+' '+name);
+  chips.append(chip);
+  if(focused?.dataset.filterKey===key)chip.focus({preventScroll:true});
  }
- const pager=$('wide-pagination');pager.replaceChildren();const range=wideEl('span','field-hint',wt('range',{from:rows.length?page.offset+1:0,to:page.offset+page.items.length,total:rows.length}));range.setAttribute('role','status');pager.append(range);const buttons=wideEl('div','wide-pages');const add=(label,n,disabled,current)=>{const b=wideButton(label,()=>{wideState.page=n;renderWideHistory()},'wide-page');b.disabled=disabled;if(current)b.setAttribute('aria-current','page');if(/^\d+$/.test(label))b.setAttribute('aria-label',wt('page',{n}));buttons.append(b)};add(wt('prev'),page.current-1,page.current===1);for(let i=1;i<=page.pages;i++)if(i===1||i===page.pages||Math.abs(i-page.current)<=1)add(String(i),i,false,i===page.current);else if(Math.abs(i-page.current)===2)buttons.append(wideEl('span',null,'…'));add(wt('next'),page.current+1,page.current===page.pages);pager.append(buttons);
- const target=$('wide-statistics');target.replaceChildren();if(!stats.groups.length)target.append(line(wt('noStats'),'field-hint'));for(const group of stats.groups){const n=group.wins+group.losses,rate=Math.round(group.wins/n*100),row=wideButton('',()=>{wideState[wideState.stat==='heroes'?'hero':'map']=group.name||'@unknown';wideState.page=1;renderWideHistory()},'wide-statrow');row.append(wideEl('span','wide-statname',group.name||wt(wideState.stat==='heroes'?'otherHero':'otherMap')),wideEl('strong',null,rate+'%'),wideEl('small',null,wt('games',{n})),wideEl('small',null,group.wins+'–'+group.losses));const bar=wideEl('span','wide-statbar'),fill=wideEl('span');fill.style.width=rate+'%';bar.append(fill);row.append(bar);target.append(row)}
+ const list=$('wide-matches');
+ const opened=new Set(Array.from(list.querySelectorAll('details[open]'),el=>el.dataset.matchId));
+ const focusCard=list.contains(focused)?focused.closest('details'):null;
+ const focusIndex=focusCard?Array.from(focusCard.querySelectorAll('summary,button,select')).indexOf(focused):-1;
+ list.replaceChildren();
+ if(!rows.length){
+  list.append(line(wt(all.length?'empty':'noHistory'),'empty-mini'));
+  if(all.length){
+   list.append(wideButton(wt('clearFilters'),()=>{
+    Object.assign(wideState,{period:'all',mode:'all',query:'',hero:'',map:'',session:'',page:1});
+    $('wide-search').value='';
+    renderWideHistory();
+    $('wide-search').focus();
+   },'text-action'));
+  }
+ }
+ const playerSessions=(obsState?.sessions||[]).filter(s=>s.player===obsState.player);
+ for(const m of page.items){const details=wideEl('details','wide-match'),summary=wideEl('summary'),avatar=wideEl('span','wide-avatar',m.hero?m.hero.slice(0,2):'?'),info=wideEl('span','wide-matchinfo'),title=wideEl('strong',null,m.hero||wt('otherHero')),map=wideEl('small',null,(m.map||wt('otherMap'))+' · '+wideModeName(m.mode)),end=wideEl('span','wide-matchend');info.append(title,map);end.append(resultBadge(m.result),wideEl('small',null,wideDate(wideMatchTime(m))));summary.append(avatar,info,end);details.dataset.result=m.result;details.append(summary);
+  details.dataset.matchId=m.id;
+  const fillDetails=()=>{
+   if(!details.open||details.childElementCount>1)return;
+   const body=wideEl('div','wide-matchbody');
+   const marks=[m.historical?wt('historical'):'',m.needsAssignment?wt('pending'):'',m.manual?wt('manual'):'',m.excluded?wt('excluded'):''].filter(Boolean);
+   if(marks.length)body.append(line(marks.join(' · '),'session-notice'));
+   if(m.file)body.append(line(m.file,'field-hint'));
+   if(m.players?.length){
+    const roster=wideEl('div','player-list');
+    for(const p of m.players)roster.append(playerRow(p,String(p.toonHandle||'').toLowerCase()===String(obsState.player).toLowerCase()));
+    body.append(roster);
+   }
+   body.append(sessionMatch(m,playerSessions));
+   details.append(body);
+  };
+  details.addEventListener('toggle',fillDetails);
+  details.open=opened.has(m.id);
+  fillDetails();
+  list.append(details);
+  if(focusCard?.dataset.matchId===m.id&&focusIndex>=0){
+   const controls=details.querySelectorAll('summary,button,select');
+   (controls[focusIndex]||summary).focus({preventScroll:true});
+  }
+ }
+ const range=wideEl('span','field-hint',wt('range',{from:rows.length?page.offset+1:0,to:page.offset+page.items.length,total:rows.length}));
+ range.setAttribute('role','status');
+ const buttons=wideEl('div','wide-pages');
+ let currentButton,previousFocus;
+ const add=(key,n,disabled=false)=>{
+  const numbered=key===String(n);
+  const button=wideButton(numbered?key:wt(key),()=>{
+   wideState.page=n;
+   renderWideHistory({pageChange:true});
+  },'wide-page');
+  button.dataset.pageKey=key;
+  button.disabled=disabled;
+  if(numbered)button.setAttribute('aria-label',wt('page',{n}));
+  if(numbered&&n===page.current){
+   button.setAttribute('aria-current','page');
+   currentButton=button;
+  }
+  if(pagerFocus&&!disabled&&focused.dataset.pageKey===key)previousFocus=button;
+  buttons.append(button);
+ };
+ add('prev',page.current-1,page.current===1);
+ for(let i=1;i<=page.pages;i++){
+  if(i===1||i===page.pages||Math.abs(i-page.current)<=1)add(String(i),i);
+  else if(Math.abs(i-page.current)===2)buttons.append(wideEl('span',null,'…'));
+ }
+ add('next',page.current+1,page.current===page.pages);
+ pager.replaceChildren(range,buttons);
+ // Navigation selects the new page. A background refresh preserves the
+ // focused control unless the archive shrank and removed or disabled it.
+ if(pagerFocus){
+  if(pageChange)currentButton.focus();
+  else (previousFocus||currentButton).focus({preventScroll:true});
+ }
+ target.replaceChildren();
+ if(!stats.groups.length)target.append(line(wt('noStats'),'field-hint'));
+ let matchingRow;
+ for(const group of stats.groups){
+  const n=group.wins+group.losses,rate=Math.round(group.wins/n*100);
+  const row=wideButton('',()=>{
+   const key=wideState.stat==='heroes'?'hero':'map';
+   wideState[key]=group.name||'@unknown';
+   wideState.page=1;
+   renderWideHistory();
+   chips.querySelector('[data-filter-key='+key+']').focus();
+  },'wide-statrow');
+  row.dataset.group=group.name;
+  if(statsFocus&&focused.dataset.group===group.name)matchingRow=row;
+  row.append(wideEl('span','wide-statname',group.name||wt(wideState.stat==='heroes'?'otherHero':'otherMap')),wideEl('strong',null,rate+'%'),wideEl('small',null,wt('games',{n})),wideEl('small',null,group.wins+'–'+group.losses));
+  const bar=wideEl('span','wide-statbar'),fill=wideEl('span');
+  fill.style.width=rate+'%';
+  bar.append(fill);
+  row.append(bar);
+  target.append(row);
+ }
+ if(statsFocus)(matchingRow||target.querySelector('button')||$('wide-search')).focus({preventScroll:true});
  const times=all.map(wideMatchTime).filter(Boolean);$('wide-coverage').textContent=times.length?wt('coverage',{from:wideDate(times.reduce((a,b)=>Math.min(a,b))),to:wideDate(times.reduce((a,b)=>Math.max(a,b)))}):wt('importHint');
 }
-function wideDate(at){return at?new Date(at).toLocaleString(lang==='ru'?'ru-RU':'en-US',{dateStyle:'short',timeStyle:'short'}):wt('noDate')}
+const wideDateFormats=new Map();
+function wideDate(at){
+ if(!at)return wt('noDate');
+ if(!wideDateFormats.has(lang))wideDateFormats.set(lang,new Intl.DateTimeFormat(lang==='ru'?'ru-RU':'en-US',{dateStyle:'short',timeStyle:'short'}));
+ return wideDateFormats.get(lang).format(at);
+}
 function wideModeName(mode){return wt(({50091:'ranked',50001:'quick',50101:'aram',50051:'unranked'})[mode]||'unknown')}
 function renderWideSessions(){
  if(!obsState)return;const box=$('session-archive'),sessions=(obsState.sessions||[]).filter(s=>s.player===obsState.player),matches=(obsState.matches||[]).filter(m=>m.player===obsState.player);box.replaceChildren();
  const pending=matches.filter(m=>m.needsAssignment).length;if(pending)box.append(wideButton(wt('pending')+' · '+pending,()=>{wideState.period='pending';wideState.hero='';wideState.map='';wideState.query='';wideState.mode='all';$('wide-search').value='';wideState.page=1;renderWideHistory();$('wide-matches').scrollIntoView({block:'start'})}));
- for(const session of [...sessions].reverse()){const rows=matches.filter(m=>m.sessionId===session.id&&!m.needsAssignment&&!m.excluded),stats=wideStatistics(rows.filter(m=>!obsState.preferences.rankedOnly||m.mode===50091),'hero');box.append(wideButton(wideDate(session.startedAt)+' · '+stats.wins+'–'+stats.losses,()=>{wideState.period='chosen';wideState.session=session.id;wideState.hero='';wideState.map='';wideState.query='';wideState.mode='all';$('wide-search').value='';wideState.page=1;renderWideHistory();$('wide-matches').scrollIntoView({block:'start'})}));}
+ const scores=new Map();
+ for(const m of matches){
+  if(!m.sessionId||m.needsAssignment||m.excluded||obsState.preferences.rankedOnly&&m.mode!==50091)continue;
+  if(m.result!=='win'&&m.result!=='loss')continue;
+  if(!scores.has(m.sessionId))scores.set(m.sessionId,{win:0,loss:0});
+  scores.get(m.sessionId)[m.result]++;
+ }
+ for(const session of [...sessions].reverse()){
+  const score=scores.get(session.id)||{win:0,loss:0};
+  box.append(wideButton(wideDate(session.startedAt)+' · '+score.win+'–'+score.loss,()=>{
+   wideState.period='chosen';wideState.session=session.id;wideState.hero='';wideState.map='';wideState.query='';wideState.mode='all';$('wide-search').value='';wideState.page=1;renderWideHistory();$('wide-matches').scrollIntoView({block:'start'});
+  }));
+ }
  if(!sessions.length)box.append(line(ot('empty'),'field-hint'));$('session-undo').disabled=sessions.length<2;
 }
 Object.assign(I18N.ru,{'wide.languageRu':'Русский','wide.languageEn':'English','wide.autoPredictions':'Автоматические прогнозы'});Object.assign(I18N.en,{'wide.languageRu':'Русский','wide.languageEn':'English','wide.autoPredictions':'Automatic Predictions'});
+I18N.ru['wide.clearFilters']='Сбросить фильтры';
+I18N.en['wide.clearFilters']='Clear filters';
 const renderObsBeforeWide=renderObs;renderObs=function(){renderObsBeforeWide();renderWide()};
 const setInputsBeforeWide=setInputs;setInputs=function(c){setInputsBeforeWide(c);if(wideState.ready){wideSyncControls();wideUpdateDraft();}};
 window.addEventListener('DOMContentLoaded',initWide);

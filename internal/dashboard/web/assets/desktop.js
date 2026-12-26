@@ -11,7 +11,9 @@ function initDesktopShell(){
   if(!button)return;
   switch(button.dataset.window){
    case 'minimize':runtime.WindowMinimise();break;
-   case 'close':runtime.Quit();break;
+   case 'close':
+    if(typeof hasSettingsDraft==='function'&&hasSettingsDraft()&&!confirm(t('confirm.discardSettings')))break;
+    runtime.Quit();break;
    case 'tray':
     try{await api('window/hide','POST')}catch(error){toast(error.message,true)}
     break;
