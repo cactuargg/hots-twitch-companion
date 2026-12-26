@@ -166,7 +166,7 @@ impl Window {
                                 tr(ru,"Profile saved","Профиль сохранён").into()
                             }
                             "sessions/preferences"=>{
-                                if full {self.overlays.applied();}
+                                if full || !self.overlays.dirty() {self.overlays.applied();}
                                 tr(ru,"OBS settings saved","Настройки OBS сохранены").into()
                             }
                             "replay/check"=>format!("{} · {} · {}",value["map"].as_str().unwrap_or("—"),
@@ -220,6 +220,10 @@ impl Window {
                 "Закрыть Companion? Мониторинг остановится, несохранённые правки пропадут. Открытый прогноз останется в Twitch.").into()),
             Command::Post("automation/start",_) if self.dirty()=>{
                 self.notice(tr(ru,"Save or discard changes first","Сначала сохрани или отмени изменения"),true);
+                return;
+            }
+            Command::Post("sessions/preferences",body) if body.get("controls").is_some() && self.overlays.dirty()=>{
+                self.notice(tr(ru,"Save or discard the OBS draft first","Сначала сохрани или отмени изменения на вкладке OBS"),true);
                 return;
             }
             Command::Post("automation/start",_)=>Some(format!("{}\n{}  ·  {}",tr(ru,

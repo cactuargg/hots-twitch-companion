@@ -104,11 +104,22 @@ struct Frames {
     cover:Option<(bool,String)>,
 }
 
+// Do not invalidate the cached PNG for each millisecond remaining. The renderer
+// still needs to distinguish an active estimate from an expired one.
+fn score_projection(mut score:Value)->Value {
+    if let Some(chance)=score["chance"].as_object_mut(){
+        if let Some(value)=chance.get_mut("visibleForMS") {
+            if value.as_i64().is_some_and(|remaining|remaining>0) {*value=Value::from(1);}
+        }
+    }
+    score
+}
+
 impl Frames {
     fn update(&mut self,app:&App,dir:&Path,guard:&mut Guard)->Result<()> {
         let cfg=app.config();
         let ru=cfg.lang=="ru";
-        let (mut score,lobby,p,visible)={
+        let (score,lobby,p,visible)={
             let h=app.history.lock().unwrap();
             let q=Query::from([("source".into(),"score".into())]);
             let vis=h.display(&cfg,&Query::from([("source".into(),"mask".into())]))["maskVisible"]==true;
@@ -121,9 +132,7 @@ impl Frames {
             self.cover=Some(key);
         }
         signal(guard,if !p.mask_enabled {b'D'} else if !visible {b'H'} else if changed {b'R'} else {b'V'})?;
-        // The countdown itself is not printed. Avoid rewriting an identical image.
-        if let Some(chance)=score["chance"].as_object_mut(){chance.remove("visibleForMS");}
-        let current=(ru,score);
+        let current=(ru,score_projection(score));
         if self.score.as_ref()!=Some(&current) || !dir.join("score.png").exists() {
             write_png(&dir.join("score.png"), &render_score(&current.1,ru)?)?;
             self.score=Some(current);
@@ -195,6 +204,15 @@ pub fn smoke(app:&App) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn estimate_remains_visible_until_expiration_without_rewriting_the_png() {
+        let frame=|ms:i64|score_projection(serde_json::json!({"chance":{"percent":57,"visibleForMS":ms}}));
+        assert_eq!(frame(4500),frame(100));
+        assert_eq!(frame(100)["chance"]["visibleForMS"],1);
+        assert_ne!(frame(100),frame(0));
+        assert_eq!(frame(0)["chance"]["visibleForMS"],0);
+    }
+
     #[test]
     fn guard_restores_cover_even_if_the_parent_only_hangs() {
         let dir=tempfile::tempdir().unwrap();

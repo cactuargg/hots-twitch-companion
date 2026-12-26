@@ -21,7 +21,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Check Rust formatting
+        run: |
+          rustup default stable
+          rustup component add rustfmt
+          cargo fmt --all
+          git diff --no-color --full-index --exit-code -- rust/src
   preview:
+    needs: format
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -33,13 +47,7 @@ jobs:
           rustup default stable
           rustc --version
           cargo --version
-          if (!(Test-Path Cargo.lock)) {
-            cargo generate-lockfile
-            if ($LASTEXITCODE) { throw 'Cannot resolve Cargo dependencies' }
-            Write-Output "BEGIN GENERATED LOCKFILE"
-            Get-Content Cargo.lock
-            Write-Output "END GENERATED LOCKFILE"
-          }
+          cargo metadata --format-version 1 --no-deps --locked | Out-Null
       - name: Check native UI and build Windows package
         env:
           TWITCH_CLIENT_ID: ${{ vars.TWITCH_CLIENT_ID }}

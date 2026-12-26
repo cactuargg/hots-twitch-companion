@@ -1,7 +1,7 @@
 //! Native status screen. Decisions carry the identity visible at click time.
 //! The shell owns confirmation dialogs and dispatch, including immediate Stop.
 use super::{Command, View};
-use eframe::egui::{self, Button, Color32, RichText, Ui};
+use eframe::egui::{self, Button, Color32, RichText};
 use serde_json::{json, Value};
 
 fn text(v: &Value) -> &str { v.as_str().unwrap_or_default() }

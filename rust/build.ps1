@@ -5,10 +5,7 @@ try {
     if ($env:TWITCH_CLIENT_ID -and $env:TWITCH_CLIENT_ID -cnotmatch '^[A-Za-z0-9]{10,80}$') {
         throw 'Invalid public TWITCH_CLIENT_ID'
     }
-    if (!(Test-Path -LiteralPath 'Cargo.lock')) {
-        cargo generate-lockfile
-        if ($LASTEXITCODE) { throw 'Cannot resolve Cargo dependencies' }
-    }
+    if (!(Test-Path -LiteralPath 'Cargo.lock')) { throw 'Missing Cargo.lock' }
     cargo test --locked --all-features
     if ($LASTEXITCODE) { throw 'Rust tests failed' }
     $out = 'dist/rust'
